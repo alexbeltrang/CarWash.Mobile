@@ -44,13 +44,13 @@ class ApiRetiroRepositoryTest {
             server.enqueue(MockResponse().setBody(job(id)))
             server.enqueue(MockResponse().setResponseCode(204))
             val source = ApiRetiroRepository(Session(2, "Operador", false, server.url("/").toString(), "A".repeat(43)))
-            assertEquals(id, source.requestPrint(10, id, 80).solicitudId)
+            assertEquals(id, source.requestPrint(10, id, 60).solicitudId)
             val request = server.takeRequest()
             assertEquals("Bearer " + "A".repeat(43), request.getHeader("Authorization"))
             assertEquals("/api/RetiroVehiculos/10/impresiones", request.path)
             val json = JsonParser.parseString(request.body.readUtf8()).asJsonObject
             assertEquals(id, json.get("solicitudId").asString)
-            assertEquals(80, json.get("anchoMm").asInt)
+            assertEquals(60, json.get("anchoMm").asInt)
             assertFalse(json.has("impresora"))
             assertEquals(id, source.getPrint(id).solicitudId)
             assertEquals("/api/RetiroVehiculos/impresiones/$id", server.takeRequest().path)
@@ -63,7 +63,7 @@ class ApiRetiroRepositoryTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(401))
             val source = ApiRetiroRepository(Session(2, "Operador", false, server.url("/").toString(), "A".repeat(43)))
-            try { source.requestPrint(10, UUID.randomUUID().toString(), 80); fail("Expected expired session") }
+            try { source.requestPrint(10, UUID.randomUUID().toString(), 60); fail("Expected expired session") }
             catch (error: RetiroFailure) { assertEquals(RetiroError.SESSION_REQUIRED, error.kind) }
         }
     }
@@ -72,10 +72,30 @@ class ApiRetiroRepositoryTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(202).setBody(job(UUID.randomUUID().toString())))
             val source = ApiRetiroRepository(Session(2, "Operador", false, server.url("/").toString(), "A".repeat(43)))
-            try { source.requestPrint(10, UUID.randomUUID().toString(), 80); fail("Expected mismatched request") }
+            try { source.requestPrint(10, UUID.randomUUID().toString(), 60); fail("Expected mismatched request") }
             catch (error: RetiroFailure) { assertEquals(RetiroError.UNAVAILABLE, error.kind) }
         }
     }
 
-    private fun job(id: String) = """{"solicitudId":"$id","idTurno":10,"anchoMm":80,"impresora":"FAKE USB","estado":"PENDING","creadoEn":"2026-11-06T15:00:00Z","actualizadoEn":"2026-11-06T15:00:00Z"}"""
+    @Test fun legacyPrintIsReadWithoutRequestingAnotherCopy() = runTest {
+        MockWebServer().use { server ->
+            val id = UUID.randomUUID().toString()
+            server.enqueue(MockResponse().setBody(job(id, 80)))
+            val source = ApiRetiroRepository(Session(2, "Operador", false, server.url("/").toString(), "A".repeat(43)))
+            assertEquals(80, source.getPrint(id).anchoMm)
+            assertEquals("/api/RetiroVehiculos/impresiones/$id", server.takeRequest().path)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test fun invalidWidthIsRejectedBeforeSending() = runTest {
+        MockWebServer().use { server ->
+            val source = ApiRetiroRepository(Session(2, "Operador", false, server.url("/").toString(), "A".repeat(43)))
+            try { source.requestPrint(10, UUID.randomUUID().toString(), 80); fail("Expected invalid width") }
+            catch (error: RetiroFailure) { assertEquals(RetiroError.INVALID_INPUT, error.kind) }
+            assertEquals(0, server.requestCount)
+        }
+    }
+
+    private fun job(id: String, width: Int = 60) = """{"solicitudId":"$id","idTurno":10,"anchoMm":$width,"impresora":"FAKE USB","estado":"PENDING","creadoEn":"2026-11-06T15:00:00Z","actualizadoEn":"2026-11-06T15:00:00Z"}"""
 }

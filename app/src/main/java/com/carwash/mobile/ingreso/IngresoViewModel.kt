@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.carwash.mobile.auth.Session
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -42,7 +43,7 @@ class AndroidServerSettings(context: Context, private val defaultUrl: String) : 
         set(value) { preferences.edit().putString("whatsAppCountryCode", value).apply() }
 }
 
-enum class NoticeKind { CONNECTION_FAILED, INVALID_SERVER, LOOKUP_FAILED, NOT_FOUND, CLOSED_CASH, INVALID_FORM, SAVED, SAVE_FAILED, REVIEW_REQUIRED, IN_PROCESS, UPDATED }
+enum class NoticeKind { CONNECTION_FAILED, SESSION_REQUIRED, INVALID_SERVER, LOOKUP_FAILED, NOT_FOUND, CLOSED_CASH, INVALID_FORM, SAVED, SAVE_FAILED, REVIEW_REQUIRED, IN_PROCESS, UPDATED }
 data class Notice(
     val kind: NoticeKind,
     val detail: String = "",
@@ -87,12 +88,15 @@ data class IngresoState(
 class IngresoViewModel(
     private val settings: ServerSettings,
     private val probe: suspend (String) -> ProbeResult = ::probeServer,
-    private val repositoryFactory: (String) -> IngresoRepository = ApiIngresoRepository::create,
+    private val session: Session? = null,
+    private val repositoryFactory: (String) -> IngresoRepository = { url ->
+        if (session == null) ApiIngresoRepository.create(url) else ApiIngresoRepository.create(session)
+    },
 ) : ViewModel() {
     var state by mutableStateOf(
         IngresoState(
-            serverUrl = settings.serverUrl,
-            backupUrl = settings.backupUrl,
+            serverUrl = session?.baseUrl ?: settings.serverUrl,
+            backupUrl = if (session == null) settings.backupUrl else "",
             whatsAppCountryCode = normalizeWhatsAppCountryCode(settings.whatsAppCountryCode) ?: "+57",
             reviewRequired = settings.pendingTurn != null,
             pendingNumber = settings.pendingTurn.orEmpty(),
@@ -118,8 +122,8 @@ class IngresoViewModel(
     fun connect(rawUrl: String, rawBackup: String = state.backupUrl) {
         if (state.saving || state.loading) return
         val url = normalizeServer(rawUrl)
-        val backup = if (rawBackup.isBlank()) "" else normalizeServer(rawBackup)
-        if (url == null || backup == null) {
+        val backup = if (session != null || rawBackup.isBlank()) "" else normalizeServer(rawBackup)
+        if (url == null || backup == null || session != null && url != normalizeServer(session.baseUrl)) {
             state = state.copy(notice = Notice(NoticeKind.INVALID_SERVER))
             return
         }
@@ -147,12 +151,17 @@ class IngresoViewModel(
                 try {
                     val catalog = source.load()
                     repository = source
-                    settings.serverUrl = url
-                    settings.backupUrl = backup
+                    if (session == null) {
+                        settings.serverUrl = url
+                        settings.backupUrl = backup
+                    }
                     state = state.copy(connected = true, loading = false, usingBackup = isBackup, catalog = catalog)
                     return@launch
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (_: IngresoSessionRequiredException) {
+                    state = state.copy(connected = false, loading = false, notice = Notice(NoticeKind.SESSION_REQUIRED))
+                    return@launch
                 } catch (_: Exception) {
                 }
             }
@@ -270,6 +279,8 @@ class IngresoViewModel(
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: IngresoSessionRequiredException) {
+                state = state.copy(connected = false, searching = false, notice = Notice(NoticeKind.SESSION_REQUIRED))
             } catch (_: Exception) {
                 state = state.copy(searching = false, notice = Notice(NoticeKind.LOOKUP_FAILED))
             }
@@ -310,6 +321,8 @@ class IngresoViewModel(
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (_: IngresoSessionRequiredException) {
+                    state = state.copy(connected = false, saving = false, notice = Notice(NoticeKind.SESSION_REQUIRED))
                 } catch (_: Exception) {
                     state = state.copy(saving = false, notice = Notice(NoticeKind.SAVE_FAILED))
                 }
@@ -392,8 +405,13 @@ class IngresoViewModel(
                 val cause = registrationFailure?.cause ?: failure
                 state = state.copy(
                     saving = false, reviewRequired = uncertain, pendingNumber = number,
+                    connected = state.connected && cause !is IngresoSessionRequiredException,
                     notice = Notice(
-                        if (uncertain) NoticeKind.REVIEW_REQUIRED else NoticeKind.SAVE_FAILED, number,
+                        when {
+                            uncertain -> NoticeKind.REVIEW_REQUIRED
+                            cause is IngresoSessionRequiredException -> NoticeKind.SESSION_REQUIRED
+                            else -> NoticeKind.SAVE_FAILED
+                        }, number,
                         registrationFailure?.stage,
                         if (cause is retrofit2.HttpException) "HTTP ${cause.code()}" else cause.javaClass.simpleName,
                     ),

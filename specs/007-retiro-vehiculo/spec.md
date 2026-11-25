@@ -2,9 +2,9 @@
 
 **Feature Branch**: `007-retiro-vehiculo` (directorio de especificacion; sin crear rama)
 **Created**: 2026-11-06
-**Status**: Implementado y desplegado con autorizacion; HP validada, termica real pendiente
+**Status**: Version anterior desplegada; revision 60 mm validada en aislamiento, incluida UI fake en celular el 2026-11-23; sin nuevo despliegue, papel termico real pendiente
 **Input**: Implementar retiro con comprobante impreso y digital. Aclaraciones:
-impresora termica USB de 80 mm; impresion automatica del documento al ingreso
+impresora termica USB de 60 mm (revision aprobada 2026-11-22); impresion automatica del documento al ingreso
 desde Android o escritorio; entrega fisica confirmada por el encargado, sin
 codigo ni escaneo y sin bloqueo por pago registrado (ultima decision del usuario).
 Revision posterior: en Android, sustituir Retiro por Reimpresion del recibo y
@@ -45,7 +45,7 @@ reimprimir y generar sus mensajes; un error de impresion no modifica el turno.
 ### User Story 2 - Imprimir comprobante (Priority: P1)
 
 Al confirmar un nuevo ingreso y guardar todos sus servicios desde Android o
-escritorio, se solicita automaticamente una unica impresion de 80 mm a la API
+escritorio, se solicita automaticamente una unica impresion de 60 mm a la API
 del PC Windows. Se conserva la reimpresion explicita y la vista previa.
 
 **Why this priority**: Atiende clientes sin acceso al comprobante digital.
@@ -97,7 +97,7 @@ sin codigo y aun con solicitudes dobles; sin revision no registra entrega.
 - **FR-003**: Usar datos y total confirmado del mismo ingreso al reimprimir.
 - **FR-004**: Mantener WhatsApp manual y correo existentes; no activar Meta.
 - **FR-005**: Impresion USB centralizada en la API Windows mediante controlador
-  configurado para papel nominal de 80 mm, limitada al area imprimible
+  configurado para papel nominal de 60 mm, limitada al area imprimible
   del papel del controlador; cancelacion/fallo no cambia comprobante o entrega.
 - **FR-006**: Buscar por placa y confirmar retiro desde Android y escritorio con
   sesion existente y confirmacion explicita de entrega fisica por el encargado.
@@ -155,7 +155,7 @@ No hay termica instalada: esta prueba no acredita papel termico de 58/80 mm.
 - La termica USB se conecta al PC y usa un controlador de Windows; no se asume
   protocolo ESC/POS, Bluetooth ni conexion USB directa al celular sin modelo.
 - El administrador configura el destino en el servidor; las nuevas copias usan
-  80 mm. Se respeta papel del controlador: HP usa hoja normal, no
+  60 mm. Se respeta papel del controlador: HP usa hoja normal, no
   rollo termico. Vista previa no acredita salida fisica ni disponibilidad remota.
 - No es una instantanea fiscal: consultar vuelve a leer datos/valores confirmados
   del turno; una modificacion posterior autorizada no regenera el codigo.
@@ -178,15 +178,15 @@ retira la propuesta posterior de QR/codigo, cancelada expresamente por el usuari
 - **FR-013**: El documento no incluye QR ni codigo de retiro; se elimina el
   campo de codigo de Android/escritorio y la API solo exige revision confirmada
   para registrar entrega fisica. No incorporar nuevos datos de destinatario.
-- **FR-014**: Impresion automatica y nuevas copias usan papel nominal de 80 mm;
+- **FR-014**: Impresion automatica y nuevas copias usan papel nominal de 60 mm;
   la termica usa un formato del controlador de ese ancho. En la HP actual se
   imprime una franja equivalente sobre hoja normal, sin fingir papel termico.
-- **FR-015**: Android no muestra el aviso rutinario de comprobante de 80 mm
+- **FR-015**: Android no muestra el aviso rutinario de comprobante de 60 mm
   solicitado en el formulario de ingreso. Conserva la confirmacion de ingreso,
   la impresion automatica y solo muestra aviso independiente para FAILED/UNKNOWN.
 - **FR-016**: La seccion Android antes llamada Retiro se dedica a reimpresion
   del recibo. Eliminar controles, estado visible y accion de entrega de su modelo;
-  conservar busqueda por placa, datos del recibo, impresion de 80 mm y consulta
+  conservar busqueda por placa, datos del recibo, impresion de 60 mm y consulta
   del trabajo. No borrar registros ni modificar contratos legados del servidor.
 - **SC-006**: Ingresos confirmados de ambos clientes generan una sola solicitud
   automatica con todos los servicios; repetirla mantiene solicitud y codigo.
@@ -195,3 +195,15 @@ retira la propuesta posterior de QR/codigo, cancelada expresamente por el usuari
 - El usuario autoriza una nueva hoja diagnostica en la HP disponible. No se
   crean turnos ficticios en la base operativa; se solicita confirmacion de papel
   y legibilidad y se mantiene pendiente la validacion con termica real.
+
+## Revision de ancho aprobada (2026-11-22)
+
+El usuario confirma: "debe ser en 60mm". Esta decision sustituye el ancho de
+80 mm para nuevos trabajos de ingreso, copias y facturas, sin cambiar datos,
+pagos, entrega, sesiones ni el momento de impresion. Vistas previas nuevas
+usan 60 mm; el controlador limita la salida al area imprimible disponible.
+Consultar trabajos historicos de 58/80 mm o repetir la solicitud automatica
+estable devuelve el original sin cambiar ancho, texto, UUID ni estado y sin
+reencolarlo. Otra copia requiere confirmacion y UUID nuevo, con ancho 60 mm.
+Validacion y bloqueos: [../010-cierre-caja-confiable/quickstart.md](../010-cierre-caja-confiable/quickstart.md).
+No se autorizo una nueva hoja fisica ni despliegue en esta revision.

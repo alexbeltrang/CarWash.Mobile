@@ -39,6 +39,8 @@ con los identificadores de servicios confirmados. Se verifica el conjunto activo
 en una transaccion y se calcula un UUID estable desde SHA256 de un prefijo de
 version y el IdTurno, solo en servidor. La PK existente asegura una copia
 automatica por turno sin agregar columnas ni modificar tablas de negocio.
-AnchoMm=80 para nuevas solicitudes; Texto conserva datos y total confirmados,
+AnchoMm=60 para nuevas solicitudes (revision 2026-11-22); Texto conserva datos y total confirmados,
 sin codigo ni QR. Repetir una solicitud automatica devuelve estado existente,
 sin reenvio ni cambio del texto. Actualizaciones no generan copia automatica.
+Trabajos historicos con AnchoMm=58/80 conservan ancho, texto, UUID y estado;
+las consultas y recuperacion automatica no migran ni reencolan esos trabajos.

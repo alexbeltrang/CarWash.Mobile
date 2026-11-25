@@ -1,5 +1,6 @@
 package com.carwash.mobile.ingreso
 
+import com.carwash.mobile.auth.Session
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -34,6 +35,59 @@ class IngresoRepositoryTest {
 
     @After
     fun tearDown() = server.shutdown()
+
+    @Test
+    fun authenticatedCatalogAndCashRecheckSendLoginToken() = runTest {
+        val authenticated = ApiIngresoRepository.create(Session(1, "Test", false, server.url("/").toString(), "test-token"))
+        respond(200, "[]")
+        respond(200, "[]")
+        respond(200, """{"idCaja":30,"estado":true}""")
+        assertEquals(30, authenticated.load().cash?.idCaja)
+        repeat(3) { assertEquals("Bearer test-token", server.takeRequest().getHeader("Authorization")) }
+        respond(404, "")
+        try {
+            authenticated.register(valid) { fail("No write expected") }
+            fail("Expected closed cash")
+        } catch (_: CashClosedException) {
+            val request = server.takeRequest()
+            assertEquals("/api/CajaDiaria/getCajaActiva", request.path)
+            assertEquals("Bearer test-token", request.getHeader("Authorization"))
+        }
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun unauthorizedCashRequiresLoginInsteadOfNetworkFailure() = runTest {
+        val authenticated = ApiIngresoRepository.create(Session(1, "Test", false, server.url("/").toString(), "test-token"))
+        respond(200, "[]")
+        respond(200, "[]")
+        respond(401, "")
+        try {
+            authenticated.load()
+            fail("Expected session required")
+        } catch (_: IngresoSessionRequiredException) {
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test
+    fun authenticatedCatalogDoesNotFollowRedirectsOrSendAnonymousRequests() = runTest {
+        val session = Session(1, "Test", false, server.url("/").toString(), "test-token")
+        server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", server.url("/other-server")))
+        try {
+            ApiIngresoRepository.create(session).load()
+            fail("Expected redirect rejection")
+        } catch (failure: retrofit2.HttpException) {
+            assertEquals(302, failure.code())
+            assertEquals(1, server.requestCount)
+        }
+        try {
+            ApiIngresoRepository.create(session.copy(accessToken = null)).load()
+            fail("Expected session required")
+        } catch (_: IngresoSessionRequiredException) {
+            assertEquals(1, server.requestCount)
+        }
+    }
 
     @Test
     fun validatesRequiredFieldsAndMoneyWithoutGuessingGrouping() {
@@ -128,6 +182,39 @@ class IngresoRepositoryTest {
         try {
             repository.register(valid) { notified = true }
             fail("Expected closed cash")
+        } catch (_: CashClosedException) {
+            assertFalse(notified)
+            assertEquals(1, server.requestCount)
+            assertEquals("GET", server.takeRequest().method)
+        }
+    }
+
+    @Test
+    fun failedCashQueryIsNotClosedCashAndDoesNotStartOrRetryWrites() = runTest {
+        respond(503, "PRIVATE_RESPONSE_BODY")
+        var notified = false
+        try {
+            repository.register(valid) { notified = true }
+            fail("Expected cash query failure")
+        } catch (failure: RegistrationException) {
+            assertFalse(failure.uncertain)
+            assertNull(failure.turnNumber)
+            assertEquals(503, (failure.cause as retrofit2.HttpException).code())
+            assertFalse(notified)
+            assertEquals(1, server.requestCount)
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("/api/CajaDiaria/getCajaActiva", request.path)
+        }
+    }
+
+    @Test
+    fun historicalCashObjectDoesNotStartRegistration() = runTest {
+        respond(200, """{"idCaja":30,"estado":false,"enRevision":true}""")
+        var notified = false
+        try {
+            repository.register(valid) { notified = true }
+            fail("Expected nonoperational cash")
         } catch (_: CashClosedException) {
             assertFalse(notified)
             assertEquals(1, server.requestCount)

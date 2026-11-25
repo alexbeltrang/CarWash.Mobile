@@ -9,14 +9,14 @@
 Revision Android vigente: sustituir la seccion Retiro por Reimpresion del recibo,
 con icono de impresora y etiqueta Reimprimir. Retirar revision, confirmacion y
 estado de entrega de la pantalla y accion de entrega del ViewModel; conservar
-consulta/actualizacion del recibo y cola de copias de 80 mm. Sin migracion,
+consulta/actualizacion del recibo y cola de copias de 60 mm. Sin migracion,
 cambios de servidor/escritorio ni borrado de datos legados en este ajuste movil.
 
 Comprobante unico persistido en API y compartido en correo/WhatsApp manual.
 Retiro autenticado desde Android y WinForms con revision de entrega fisica,
 sin mutar pagos. Impresion USB por cola persistida y BackgroundService en API
 Windows con System.Drawing.Common/PrintDocument; ambos clientes solicitan una
-copia automatica de 80 mm al guardar nuevo ingreso y todos sus servicios, con
+copia automatica de 60 mm al guardar nuevo ingreso y todos sus servicios, con
 UUID estable asignado por servidor. Reimpresion explicita conserva UUID del
 intento incierto. No codigo ni QR en el documento o como requisito de entrega.
 
@@ -81,7 +81,12 @@ autorizada. Un cambio futuro de equipo requiere revisar acceso USB/compartido.
 
 Revision vigente: ruta de impresion de ingreso valida servicios completos dentro
 de transaccion; fallo de impresion no bloquea ingreso confirmado. Controlador
-termico debe ofrecer papel nominal de 80 mm; HP actual usa franja sobre hoja.
+termico debe ofrecer papel nominal de 60 mm; HP actual usa franja sobre hoja.
+Revision 2026-11-22: nuevos comandos y vistas previas a 60 mm; lectura de trabajos
+historicos 58/80 mm sin reencolar ni cambiar snapshots. API/escritorio validados
+en aislamiento; Android JVM 13/13, assembleDebug/lintDebug y test APK aprobados;
+UI fake RetiroScreenTest 5/5 aprobada en celular el 2026-11-23 con paquetes
+temporales aislados y app operativa intacta; sin despliegue ni papel real.
 Se retiro la propuesta de QR/camara por decision del usuario antes de desplegar;
 sin bibliotecas nuevas de QR y sin cambios a captura de placas o envios digitales.
 

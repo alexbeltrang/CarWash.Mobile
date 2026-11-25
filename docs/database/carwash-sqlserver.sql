@@ -33,6 +33,66 @@ BEGIN TRY
         TotalFinal FLOAT(53) NULL,
         Estado INT NULL
     );
+    CREATE TABLE dbo.CajaOperaciones (
+        IdOperacion UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+        Tipo NVARCHAR(MAX) NOT NULL,
+        Objetivo NVARCHAR(MAX) NOT NULL,
+        AutorId INT NOT NULL,
+        PayloadHash CHAR(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        IdsCajaAfectadasJson NVARCHAR(MAX) NOT NULL,
+        ConfirmadaEnUtc DATETIMEOFFSET(7) NOT NULL,
+        HttpStatus INT NOT NULL,
+        ResultadoJson NVARCHAR(MAX) NOT NULL
+    );
+    CREATE TABLE dbo.CajaCierres (
+        Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+        IdCaja INT NOT NULL,
+        Version INT NOT NULL,
+        IdCierreAnterior UNIQUEIDENTIFIER NULL,
+        Origen NVARCHAR(MAX) NOT NULL,
+        ConfirmadoPorId INT NULL,
+        Responsable NVARCHAR(MAX) NULL,
+        ConfirmadoEnUtc DATETIMEOFFSET(7) NULL,
+        RevisionFuentes BIGINT NULL,
+        ResumenToken NVARCHAR(MAX) NULL,
+        PeriodoInicio DATETIMEOFFSET(7) NULL,
+        PeriodoFin DATETIMEOFFSET(7) NULL,
+        Zona NVARCHAR(MAX) NULL,
+        SnapshotVersion INT NOT NULL,
+        SnapshotJson NVARCHAR(MAX) NOT NULL,
+        EfectivoContado NVARCHAR(MAX) NULL,
+        Diferencia NVARCHAR(MAX) NULL,
+        JustificacionDiferencia NVARCHAR(MAX) NULL,
+        MotivoRevision NVARCHAR(MAX) NULL,
+        CONSTRAINT CK_CajaCierres_Version CHECK (Version >= 1 AND SnapshotVersion >= 1),
+        FOREIGN KEY (IdCaja) REFERENCES dbo.CajaDiaria(idCaja) ON DELETE NO ACTION,
+        FOREIGN KEY (IdCierreAnterior) REFERENCES dbo.CajaCierres(Id) ON DELETE NO ACTION
+    );
+    CREATE TABLE dbo.CajaControl (
+        IdCaja INT NOT NULL PRIMARY KEY,
+        Revision BIGINT NOT NULL,
+        EnRevision BIT NOT NULL,
+        RevisionAbiertaPor INT NULL,
+        RevisionAbiertaEnUtc DATETIMEOFFSET(7) NULL,
+        MotivoRevision NVARCHAR(MAX) NULL,
+        IdCierreVigente UNIQUEIDENTIFIER NULL,
+        CONSTRAINT CK_CajaControl_Revision CHECK (Revision >= 0),
+        FOREIGN KEY (IdCaja) REFERENCES dbo.CajaDiaria(idCaja) ON DELETE NO ACTION,
+        FOREIGN KEY (IdCierreVigente) REFERENCES dbo.CajaCierres(Id) ON DELETE NO ACTION
+    );
+    CREATE TABLE dbo.CajaAuditoria (
+        Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+        IdOperacion UNIQUEIDENTIFIER NOT NULL,
+        Accion NVARCHAR(MAX) NOT NULL,
+        AutorId INT NOT NULL,
+        FechaUtc DATETIMEOFFSET(7) NOT NULL,
+        Motivo NVARCHAR(MAX) NULL,
+        IdsCajaAfectadasJson NVARCHAR(MAX) NOT NULL,
+        IdentificadoresJson NVARCHAR(MAX) NOT NULL,
+        AntesJson NVARCHAR(MAX) NOT NULL,
+        DespuesJson NVARCHAR(MAX) NOT NULL,
+        FOREIGN KEY (IdOperacion) REFERENCES dbo.CajaOperaciones(IdOperacion) ON DELETE NO ACTION
+    );
     CREATE TABLE dbo.ClienteCredito (
         idClienteCredito INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
         Nombre NVARCHAR(MAX) NULL,
@@ -97,7 +157,9 @@ BEGIN TRY
         FechaRegistro DATETIME2(3) NULL,
         Concepto NVARCHAR(MAX) NULL,
         Valor FLOAT(53) NULL,
-        Observaciones NVARCHAR(MAX) NULL
+        Observaciones NVARCHAR(MAX) NULL,
+        IdFormaPagoSalida INT NULL,
+        DesembolsoConfirmado INT NULL
     );
     CREATE TABLE dbo.ImpresionesComprobante (
         SolicitudId UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_ImpresionesComprobante PRIMARY KEY,
@@ -236,7 +298,9 @@ BEGIN TRY
         MontoPagado FLOAT(53) NULL,
         FechaMovimiento DATETIME2(3) NULL,
         IdTurno INT NULL,
-        IdFormaPago INT NULL
+        IdFormaPago INT NULL,
+        IdCaja INT NULL,
+        Naturaleza NVARCHAR(MAX) NULL
     );
     CREATE TABLE dbo.Usuarios (
         idUser INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
@@ -257,7 +321,9 @@ BEGIN TRY
         Valor FLOAT(53) NULL,
         Motivo NVARCHAR(MAX) NULL,
         Descontado INT NULL,
-        FechaDescuento DATETIME2(3) NULL
+        FechaDescuento DATETIME2(3) NULL,
+        IdFormaPagoSalida INT NULL,
+        DesembolsoConfirmado INT NULL
     );
     CREATE TABLE dbo.WhatsAppNotifications (
         Id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_WhatsAppNotifications PRIMARY KEY,
@@ -274,6 +340,13 @@ BEGIN TRY
     );
 
     CREATE INDEX AsistenciaOperario_idOperario ON dbo.AsistenciaOperario(idOperario);
+    CREATE UNIQUE INDEX IX_CajaDiaria_Estado ON dbo.CajaDiaria(Estado) WHERE Estado = 1;
+    CREATE UNIQUE INDEX IX_CajaCierres_IdCaja_Version ON dbo.CajaCierres(IdCaja, Version);
+    CREATE UNIQUE INDEX IX_CajaAuditoria_IdOperacion ON dbo.CajaAuditoria(IdOperacion);
+    CREATE INDEX IX_CajaAuditoria_IdsCajaAfectadasJson_FechaUtc ON dbo.CajaAuditoria(FechaUtc) INCLUDE (IdsCajaAfectadasJson);
+    CREATE INDEX IX_TurnosMovimientos_IdCaja_FechaMovimiento_IdTurnoMovimientos ON dbo.TurnosMovimientos(IdCaja, FechaMovimiento, IdTurnoMovimientos);
+    CREATE INDEX IX_GastosCaja_idCaja ON dbo.GastosCaja(idCaja);
+    CREATE INDEX IX_valesOperarios_idCaja ON dbo.ValesOperarios(idCaja);
     CREATE INDEX GastosCaja_idCaja ON dbo.GastosCaja(idCaja);
     CREATE UNIQUE INDEX IX_ComprobantesRetiro_Codigo ON dbo.ComprobantesRetiro(Codigo);
     CREATE UNIQUE INDEX IX_EmailNotifications_IdTurno ON dbo.EmailNotifications(IdTurno);

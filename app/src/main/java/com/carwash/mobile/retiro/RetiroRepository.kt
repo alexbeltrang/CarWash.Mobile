@@ -71,8 +71,11 @@ class ApiRetiroRepository(private val session: Session) : RetiroRepository {
     override suspend fun confirm(idTurno: Int) = checked(api.confirm(authorization(), idTurno, ConfirmPickup(true))).also {
         if (it.idTurno != idTurno || it.entregadoEn == null) throw RetiroFailure(RetiroError.UNAVAILABLE)
     }
-    override suspend fun requestPrint(idTurno: Int, requestId: String, widthMm: Int) = checkedPrint(api.print(authorization(), idTurno, PrintRequest(requestId, widthMm))).also {
-        if (it.idTurno != idTurno || it.anchoMm != widthMm || !it.solicitudId.equals(requestId, true)) throw RetiroFailure(RetiroError.UNAVAILABLE)
+    override suspend fun requestPrint(idTurno: Int, requestId: String, widthMm: Int): PrintJob {
+        if (widthMm != 60) throw RetiroFailure(RetiroError.INVALID_INPUT)
+        return checkedPrint(api.print(authorization(), idTurno, PrintRequest(requestId, widthMm))).also {
+            if (it.idTurno != idTurno || it.anchoMm != widthMm || !it.solicitudId.equals(requestId, true)) throw RetiroFailure(RetiroError.UNAVAILABLE)
+        }
     }
     override suspend fun getPrint(requestId: String) = checkedPrint(api.getPrint(authorization(), requestId)).also {
         if (!it.solicitudId.equals(requestId, true)) throw RetiroFailure(RetiroError.UNAVAILABLE)
@@ -83,11 +86,11 @@ class ApiRetiroRepository(private val session: Session) : RetiroRepository {
         return checkedPrint(response).also { if (it.idTurno != idTurno) throw RetiroFailure(RetiroError.UNAVAILABLE) }
     }
     override suspend fun printEntry(idTurno: Int, serviceIds: Set<Int>) = checkedPrint(api.printEntry(authorization(), idTurno, EntryPrintRequest(serviceIds.sorted()))).also {
-        if (it.idTurno != idTurno || it.anchoMm != 80) throw RetiroFailure(RetiroError.UNAVAILABLE)
+        if (it.idTurno != idTurno) throw RetiroFailure(RetiroError.UNAVAILABLE)
     }
     private fun checkedPrint(response: Response<PrintJob>): PrintJob {
         checkFailure(response)
-        return response.body()?.takeIf { it.idTurno > 0 && it.anchoMm in listOf(58, 80) && it.impresora.isNotBlank()
+        return response.body()?.takeIf { it.idTurno > 0 && it.anchoMm in listOf(58, 60, 80) && it.impresora.isNotBlank()
             && runCatching { UUID.fromString(it.solicitudId).toString() == it.solicitudId.lowercase() }.getOrDefault(false)
             && it.estado in listOf("PENDING", "SUBMITTING", "SUBMITTED", "FAILED", "UNKNOWN") } ?: throw RetiroFailure(RetiroError.UNAVAILABLE)
     }

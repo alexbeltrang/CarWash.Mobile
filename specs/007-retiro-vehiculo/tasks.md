@@ -58,6 +58,16 @@ Prueba independiente: codigo/revision correctos, una sola entrega y pagos intact
 - [X] T025 Ocultar aviso rutinario de impresion en ingreso Android, conservar errores e impresion automatica; probar en celular fisico y actualizar APK.
 - [X] T026 Sustituir Retiro por Reimpresion del recibo en Android; retirar entrega, probar navegacion/copias en celular fisico y actualizar APK conservando datos.
 
+## Revision 60 mm (2026-11-22)
+
+T020/T021 y sus resultados anteriores conservan evidencia historica de 80 mm;
+esta revision sustituye el ancho de los nuevos comandos y vistas previas.
+
+- [X] T027 [US2] Cambiar ingreso/copias y clientes API/escritorio/Android a 60 mm; preservar consulta historica 58/80 mm y UUID sin reencolado.
+- [X] T028 [US2] Probar cola, historial, logo y paginacion con impresora falsa; compilar escritorio y ejecutar probe aislado. Evidencia actual en ../010-cierre-caja-confiable/quickstart.md.
+- [X] T029 [US2] Ejecutar pruebas JVM de retiro, assembleDebug/lintDebug y RetiroScreenTest con fake en dispositivo autorizado. JVM 13/13 y APK/lint/test APK aprobados el 2026-11-22; UI 5/5 aprobada el 2026-11-23 en celular con paquetes temporales aislados, luego retirados. App operativa sin reemplazo ni borrado de datos; capturas inspeccionadas. Evidencia en ../010-cierre-caja-confiable/quickstart.md. Papel termico real sigue pendiente en T013.
+- [X] T030 Actualizar especificacion, contrato, modelo, plan y evidencia sin despliegue ni impresion fisica; mantener T013 pendiente para termica real.
+
 T001 -> T002 -> US1 (T003-T005). US2 y US3 dependen del contrato US1.
 T008 valida entrega antes de T009. T011-T012 despues de integraciones.
 

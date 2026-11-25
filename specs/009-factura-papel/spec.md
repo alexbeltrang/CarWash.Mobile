@@ -92,7 +92,10 @@ nombre/domicilio largos y datos antiguos sin factura.
   Preguntar Si/No con No predeterminado. No cierra sin emitir ni imprimir;
   Si solicita los datos del comprador antes de emitir.
 - **FR-008**: Consultar facturas y reimprimir mediante cola de impresora existente
-  de 80 mm, con confirmacion para otra copia e idempotencia de cada solicitud.
+  de 60 mm, con confirmacion para otra copia e idempotencia de cada solicitud.
+  Revision 2026-11-22: vistas previas nuevas tambien a 60 mm; GET historico
+  conserva ancho/snapshot 58/80 mm. UUID incompatible con ancho: conflicto,
+  no modificacion ni reencolado. Sin cambios a numeracion, IVA ni pagos.
 - **FR-009**: No emitir factura electronica, CUFE, QR fiscal ni enviar a DIAN.
   No presentar configuracion del software como certificacion de cumplimiento legal.
 - **FR-010**: No introducir cobros, factura ni editor fiscal en Android.

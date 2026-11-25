@@ -23,6 +23,12 @@ cargando tipos, servicios y caja. Se recuerda la direccion tras una conexion
 correcta. No hay escaneo de la Wi-Fi ni descubrimiento automatico: la API actual
 no publica un servicio de descubrimiento.
 
+Tras el login, ingreso usa la sesion y el servidor que la emitio, incluso si
+se ingreso por el alterno. Para cambiar de servidor, cerrar sesion y configurarlo
+en el login. La consulta de caja requiere esa sesion; un401 solicita nuevo
+ingreso, no indica un fallo de red. Un envio ya iniciado conserva su revision
+obligatoria y marcador pendiente.
+
 Si un envio falla despues de comenzar las escrituras, revisar el turno en el
 computador antes de limpiar el formulario. La API guarda consecutivo, turno y
 servicios en solicitudes separadas: no garantiza atomicidad ni evita carreras

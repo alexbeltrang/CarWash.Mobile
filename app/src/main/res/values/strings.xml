@@ -241,7 +241,7 @@
     <string name="pickup_print_unknown">Resultado incierto en %1$s. Revise la impresora antes de solicitar otra copia.</string>
     <string name="pickup_print_error">Impresión no disponible o sin respuesta. Consulte el estado antes de reintentar.</string>
     <string name="pickup_print_check_required">Consulte la impresión antes de solicitar otra copia.</string>
-    <string name="entry_print_requested">Ingreso guardado. Comprobante de 80 mm solicitado al servidor; compruebe la salida de papel.</string>
+    <string name="entry_print_requested">Ingreso guardado. Comprobante de 60 mm solicitado al servidor; compruebe la salida de papel.</string>
     <string name="entry_print_unconfirmed">Ingreso guardado. Impresion no confirmada; consulte el comprobante en Retiro antes de solicitar otra copia.</string>
     <string name="company_logo">Logo del autolavado</string>
     <string name="company_nit">NIT</string>

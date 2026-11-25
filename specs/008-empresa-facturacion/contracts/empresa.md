@@ -14,6 +14,9 @@ Android: consulta en memoria por sesion al navegar, volver a primer plano o
 refrescar ingreso; identidad visible comun, sin edicion. Fallo limpia identidad;
 401 vuelve al acceso. No persistir ficha ni logo en preferencias.
 Recibos/correos/WhatsApp manual usan datos actuales; impresion conserva snapshot.
+Revision 2026-11-22: nuevas copias en papel nominal de 60 mm; logo y texto
+respetan el ancho imprimible. Consulta historica conserva texto/logo/ancho
+originales de 58/80 mm. El contrato HTTP de Empresa no cambia.
 WhatsApp manual congela nombre, NIT, domicilio/contacto al preparar el borrador;
 el enlace admite texto, no adjunta imagen. Meta conserva su contrato existente.
 Logo: PNG/JPEG hasta 1 MB y 4096 pixeles por lado; servidor normaliza PNG hasta

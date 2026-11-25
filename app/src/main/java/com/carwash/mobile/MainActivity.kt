@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                     }
                     LaunchedEffect(company.sessionRequired) { if (company.sessionRequired) login.logout() }
                     val model: IngresoViewModel = viewModel(key = "ingreso:${session.userId}:${session.baseUrl}:${session.expiresAt}", factory = viewModelFactory {
-                        initializer { IngresoViewModel(settings).apply {
+                        initializer { IngresoViewModel(settings, session = session).apply {
                             configureCompany { url ->
                                 val current = checkNotNull(login.state.session)
                                 check(current.baseUrl.trimEnd('/') == url.trimEnd('/'))
@@ -119,6 +119,9 @@ class MainActivity : ComponentActivity() {
                             }
                         } }
                     })
+                    LaunchedEffect(model.state.notice?.kind) {
+                        if (model.state.notice?.kind == com.carwash.mobile.ingreso.NoticeKind.SESSION_REQUIRED) login.logout()
+                    }
                     val pickup: RetiroViewModel = viewModel(key = "pickup:${session.userId}:${session.baseUrl}:${session.expiresAt}", factory = viewModelFactory {
                         initializer { RetiroViewModel(ApiRetiroRepository(session)) }
                     })

@@ -1,5 +1,6 @@
 package com.carwash.mobile.ingreso
 
+import com.carwash.mobile.auth.Session
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -89,6 +90,7 @@ interface IngresoRepository {
 }
 
 class CashClosedException : IOException()
+class IngresoSessionRequiredException : IOException()
 enum class RegistrationStage { DAILY, TURN, SERVICES }
 class RegistrationException(
     val uncertain: Boolean,
@@ -219,13 +221,31 @@ class ApiIngresoRepository(
     }
 
     companion object {
-        fun create(url: String): ApiIngresoRepository {
+        fun create(url: String): ApiIngresoRepository = create(url, null)
+
+        fun create(session: Session): ApiIngresoRepository = create(session.baseUrl, session)
+
+        private fun create(url: String, session: Session?): ApiIngresoRepository {
             val client = OkHttpClient.Builder()
                 .retryOnConnectionFailure(false)
                 .followRedirects(false)
+                .followSslRedirects(false)
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .callTimeout(30, TimeUnit.SECONDS)
+                .apply {
+                    if (session != null) addInterceptor { chain ->
+                        val token = session.accessToken?.takeIf { it.isNotBlank() }
+                            ?: throw IngresoSessionRequiredException()
+                        val response = chain.proceed(chain.request().newBuilder()
+                            .header("Authorization", "Bearer $token").build())
+                        if (response.code() == 401) {
+                            response.close()
+                            throw IngresoSessionRequiredException()
+                        }
+                        response
+                    }
+                }
                 .build()
             val api = Retrofit.Builder().baseUrl(url).client(client)
                 .addConverterFactory(GsonConverterFactory.create()).build().create(CarWashApi::class.java)

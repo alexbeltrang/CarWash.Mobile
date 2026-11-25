@@ -10,7 +10,8 @@
 
 Configuracion unica administrativa y facturas inmutables en SQLite API.
 Escritorio configura autorizacion/IVA, prepara comprador tras cobro final,
-emite, consulta historial y solicita impresion central de 80 mm.
+emite, consulta historial y solicita impresion central de 60 mm
+(revision 2026-11-22); conservar snapshots/ancho historicos y UUID de recuperacion.
 Transaccion SQLite asigna numero y factura unica por turno atomicamente.
 Total del turno confirmado; concepto agrupado con base/IVA incluidos en ese total.
 

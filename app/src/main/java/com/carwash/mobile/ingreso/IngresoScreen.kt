@@ -437,6 +437,7 @@ private fun SectionTitle(@StringRes title: Int) {
 private fun NoticeBanner(notice: Notice) {
     val message = when (notice.kind) {
         NoticeKind.CONNECTION_FAILED -> R.string.connection_failed
+        NoticeKind.SESSION_REQUIRED -> R.string.pickup_session_required
         NoticeKind.INVALID_SERVER -> R.string.invalid_server
         NoticeKind.LOOKUP_FAILED -> R.string.lookup_failed
         NoticeKind.NOT_FOUND -> R.string.plate_not_found

@@ -10,6 +10,18 @@ implementacion correspondiente y comprobar sus fallos; no contar un fallo de ent
 o compilacion como evidencia suficiente de un fallo de comportamiento.
 **Organization**: Setup, infraestructura bloqueante y un incremento comprobable por historia.
 
+Checkpoint2026-11-24, P2 decimal de010: agregacion de ventas reemplaza SUM SQL
+por decimal exacto en lotes512, manteniendo filtros/CREDITO/cursor/JSON.5 casos
+nuevos reporte y9 caja,264/264 regresiones caja/reporte correctas,0 omitidas;
+P95 reporte10000 filas312.99ms. Evidencia/fallos corregidos en quickstart de010.
+T001-T060 historicas conservadas; no afirmar nuevos gates Android/escritorio,
+DDL o despliegue: pertenecen a P3 pendiente. Bases conservadas no abiertas.
+
+Checkpoint P3 de0102026-11-24: DDL vacio15 TEXT/EF exacto con rollback, API386/386,
+desktop build/probe1/1 y Android JVM122/122/APK/lint pasan;0 omitidos, lint18 warnings.
+Fuente/UI/JSON del reporte sin cambios adicionales. No nuevas tareas/casillas ni
+clientes instalados, bases conservadas abiertas o P4. Evidencia P3 en quickstart de010.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - Todas las tareas usan checkbox, identificador secuencial y rutas concretas.

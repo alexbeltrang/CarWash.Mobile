@@ -1,5 +1,16 @@
 # Validacion: comprobante y retiro
 
+## Revision vigente 60 mm (2026-11-22)
+
+Nuevos ingresos/copias/vistas previas usan 60 mm; consultas conservan trabajos
+historicos 58/80 mm sin reencolar ni cambiar snapshots. API/escritorio y JVM
+13/13, APK/lint/test APK aprobados en aislamiento el 2026-11-22. UI fake
+RetiroScreenTest 5/5 aprobada el 2026-11-23 en celular; tres capturas inspeccionadas.
+Paquetes temporales aislados retirados; app operativa y datos no reemplazados
+ni borrados. No se desplego ni imprimio fisicamente esta revision; T013 pendiente.
+Evidencia/comandos: [../010-cierre-caja-confiable/quickstart.md](../010-cierre-caja-confiable/quickstart.md).
+Las secciones siguientes conservan resultados historicos, no validan el nuevo ancho.
+
 ## Reimpresion sin entrega en Android (2026-11-06)
 
 - Navegacion Reimprimir con icono de impresora y pantalla Reimpresion del recibo.

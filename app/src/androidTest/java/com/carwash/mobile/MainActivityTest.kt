@@ -83,6 +83,19 @@ class MainActivityTest {
     }
 
     @Test
+    fun unauthorizedCatalogShowsSessionMessageInsteadOfNetworkFailure() {
+        composeRule.runOnIdle {
+            repository.sessionRequired = true
+            model.connect(model.state.serverUrl)
+        }
+        composeRule.onNodeWithText("Sesión vencida. Inicie sesión nuevamente.")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("No se pudo conectar al servidor. Revise la dirección y la red.")
+            .assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(0, repository.writes) }
+    }
+
+    @Test
     fun formDisplaysAndValidatesWithoutSending() {
         composeRule.onNodeWithText("CarWash").assertIsDisplayed()
         composeRule.onNodeWithText("Ingreso de vehículo").assertIsDisplayed()
@@ -563,6 +576,7 @@ class MainActivityTest {
 
     private class FakeRepository : IngresoRepository {
         var writes = 0
+        var sessionRequired = false
         var failAfterWrite = false
         var closed = false
         var notificationStatus = "NOT_APPLICABLE"
@@ -596,14 +610,17 @@ class MainActivityTest {
             return WhatsAppNotificationResult(idTurno, "ACCEPTED")
         }
 
-        override suspend fun load() = Catalog(
-            listOf(VehicleType(3, "Automóviles"), VehicleType(1, "Moto")),
-            listOf(
-                VehicleService(1, "Lavado Exterior y Aspirado", 3, BigDecimal("30000"), BigDecimal("25000")),
-                VehicleService(2, "Lavado Express", 3, BigDecimal("20000"), BigDecimal("15000")),
-            ),
-            CashRegister(30, true),
-        )
+        override suspend fun load(): Catalog {
+            if (sessionRequired) throw com.carwash.mobile.ingreso.IngresoSessionRequiredException()
+            return Catalog(
+                listOf(VehicleType(3, "Automóviles"), VehicleType(1, "Moto")),
+                listOf(
+                    VehicleService(1, "Lavado Exterior y Aspirado", 3, BigDecimal("30000"), BigDecimal("25000")),
+                    VehicleService(2, "Lavado Express", 3, BigDecimal("20000"), BigDecimal("15000")),
+                ),
+                CashRegister(30, true),
+            )
+        }
 
         override suspend fun lookup(plate: String) = PlateLookup(
             if (plate == "ABC123") VehicleInfo(3, "CLIENTE DE PRUEBA", "3000000000", "cliente@example.com", "MARCA") else null,

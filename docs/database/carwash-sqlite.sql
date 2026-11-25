@@ -13,15 +13,75 @@ CREATE TABLE IF NOT EXISTS "CajaDiaria" (
     "idCaja" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     "FechaApertura" BIGINT,
     "FechaCierre" BIGINT,
-    "MontoInicial" FLOAT,
-    "TotalIngresosEfectivo" FLOAT,
-    "TotalIngresosTransferencias" FLOAT,
-    "TotalIngresosDatafono" FLOAT,
-    "TotalIngresosCredito" FLOAT,
-    "TotalEgresos" FLOAT,
-    "TotalValesOperarios" FLOAT,
-    "TotalFinal" FLOAT,
+    "MontoInicial" TEXT,
+    "TotalIngresosEfectivo" TEXT,
+    "TotalIngresosTransferencias" TEXT,
+    "TotalIngresosDatafono" TEXT,
+    "TotalIngresosCredito" TEXT,
+    "TotalEgresos" TEXT,
+    "TotalValesOperarios" TEXT,
+    "TotalFinal" TEXT,
     "Estado" INTEGER
+);
+CREATE TABLE IF NOT EXISTS "CajaOperaciones" (
+    "IdOperacion" TEXT NOT NULL PRIMARY KEY,
+    "Tipo" TEXT NOT NULL,
+    "Objetivo" TEXT NOT NULL,
+    "AutorId" INTEGER NOT NULL,
+    "PayloadHash" TEXT NOT NULL,
+    "IdsCajaAfectadasJson" TEXT NOT NULL,
+    "ConfirmadaEnUtc" TEXT NOT NULL,
+    "HttpStatus" INTEGER NOT NULL,
+    "ResultadoJson" TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS "CajaCierres" (
+    "Id" TEXT NOT NULL PRIMARY KEY,
+    "IdCaja" INTEGER NOT NULL,
+    "Version" INTEGER NOT NULL,
+    "IdCierreAnterior" TEXT NULL,
+    "Origen" TEXT NOT NULL,
+    "ConfirmadoPorId" INTEGER NULL,
+    "Responsable" TEXT NULL,
+    "ConfirmadoEnUtc" TEXT NULL,
+    "RevisionFuentes" INTEGER NULL,
+    "ResumenToken" TEXT NULL,
+    "PeriodoInicio" TEXT NULL,
+    "PeriodoFin" TEXT NULL,
+    "Zona" TEXT NULL,
+    "SnapshotVersion" INTEGER NOT NULL,
+    "SnapshotJson" TEXT NOT NULL,
+    "EfectivoContado" TEXT NULL,
+    "Diferencia" TEXT NULL,
+    "JustificacionDiferencia" TEXT NULL,
+    "MotivoRevision" TEXT NULL,
+    CONSTRAINT "CK_CajaCierres_Version" CHECK (Version >= 1 AND SnapshotVersion >= 1),
+    FOREIGN KEY (IdCaja) REFERENCES CajaDiaria(idCaja) ON DELETE RESTRICT,
+    FOREIGN KEY (IdCierreAnterior) REFERENCES CajaCierres(Id) ON DELETE RESTRICT
+);
+CREATE TABLE IF NOT EXISTS "CajaControl" (
+    "IdCaja" INTEGER NOT NULL PRIMARY KEY,
+    "Revision" INTEGER NOT NULL,
+    "EnRevision" INTEGER NOT NULL,
+    "RevisionAbiertaPor" INTEGER NULL,
+    "RevisionAbiertaEnUtc" TEXT NULL,
+    "MotivoRevision" TEXT NULL,
+    "IdCierreVigente" TEXT NULL,
+    CONSTRAINT "CK_CajaControl_Revision" CHECK (Revision >= 0),
+    FOREIGN KEY (IdCaja) REFERENCES CajaDiaria(idCaja) ON DELETE RESTRICT,
+    FOREIGN KEY (IdCierreVigente) REFERENCES CajaCierres(Id) ON DELETE RESTRICT
+);
+CREATE TABLE IF NOT EXISTS "CajaAuditoria" (
+    "Id" TEXT NOT NULL PRIMARY KEY,
+    "IdOperacion" TEXT NOT NULL,
+    "Accion" TEXT NOT NULL,
+    "AutorId" INTEGER NOT NULL,
+    "FechaUtc" TEXT NOT NULL,
+    "Motivo" TEXT NULL,
+    "IdsCajaAfectadasJson" TEXT NOT NULL,
+    "IdentificadoresJson" TEXT NOT NULL,
+    "AntesJson" TEXT NOT NULL,
+    "DespuesJson" TEXT NOT NULL,
+    FOREIGN KEY (IdOperacion) REFERENCES CajaOperaciones(IdOperacion) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS "ClienteCredito" (
     "idClienteCredito" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -84,8 +144,10 @@ CREATE TABLE IF NOT EXISTS "GastosCaja" (
     "idCaja" INTEGER,
     "FechaRegistro" BIGINT,
     "Concepto" VARCHAR,
-    "Valor" FLOAT,
-    "Observaciones" VARCHAR
+    "Valor" TEXT,
+    "Observaciones" VARCHAR,
+    "IdFormaPagoSalida" INTEGER NULL,
+    "DesembolsoConfirmado" INTEGER NULL
 );
 CREATE TABLE IF NOT EXISTS "ImpresionesComprobante" (
     "SolicitudId" TEXT NOT NULL CONSTRAINT "PK_ImpresionesComprobante" PRIMARY KEY,
@@ -199,10 +261,10 @@ CREATE TABLE IF NOT EXISTS "Turnos" (
     "FechaHoraFin" BIGINT,
     "Marca" VARCHAR,
     "NumeroOrden" VARCHAR,
-    "Valor" FLOAT,
-    "ValorBaseComision" FLOAT,
-    "PorcentajeComision" FLOAT,
-    "ValorComision" FLOAT,
+    "Valor" TEXT,
+    "ValorBaseComision" TEXT,
+    "PorcentajeComision" TEXT,
+    "ValorComision" TEXT,
     "Pagado" INTEGER,
     "PagadoNomina" INTEGER,
     "Observaciones" VARCHAR,
@@ -221,10 +283,12 @@ CREATE TABLE IF NOT EXISTS "TurnosDiarios" (
 );
 CREATE TABLE IF NOT EXISTS "TurnosMovimientos" (
     "IdTurnoMovimientos" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-    "MontoPagado" FLOAT,
+    "MontoPagado" TEXT,
     "FechaMovimiento" BIGINT,
     "IdTurno" INTEGER,
-    "IdFormaPago" INTEGER
+    "IdFormaPago" INTEGER,
+    "IdCaja" INTEGER NULL,
+    "Naturaleza" TEXT NULL
 );
 CREATE TABLE IF NOT EXISTS "Usuarios" (
     "idUser" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -242,10 +306,12 @@ CREATE TABLE IF NOT EXISTS "ValesOperarios" (
     "idOperario" INTEGER,
     "idCaja" INTEGER,
     "FechaRegsitro" BIGINT,
-    "Valor" FLOAT,
+    "Valor" TEXT,
     "Motivo" VARCHAR,
     "Descontado" INTEGER,
-    "FechaDescuento" BIGINT
+    "FechaDescuento" BIGINT,
+    "IdFormaPagoSalida" INTEGER NULL,
+    "DesembolsoConfirmado" INTEGER NULL
 );
 CREATE TABLE IF NOT EXISTS "WhatsAppNotifications" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_WhatsAppNotifications" PRIMARY KEY AUTOINCREMENT,
@@ -262,6 +328,13 @@ CREATE TABLE IF NOT EXISTS "WhatsAppNotifications" (
 );
 
 CREATE INDEX IF NOT EXISTS "AsistenciaOperario_idOperario" ON "AsistenciaOperario"("idOperario");
+CREATE UNIQUE INDEX IF NOT EXISTS "IX_CajaDiaria_Estado" ON "CajaDiaria"("Estado") WHERE Estado = 1;
+CREATE UNIQUE INDEX IF NOT EXISTS "IX_CajaCierres_IdCaja_Version" ON "CajaCierres"("IdCaja", "Version");
+CREATE UNIQUE INDEX IF NOT EXISTS "IX_CajaAuditoria_IdOperacion" ON "CajaAuditoria"("IdOperacion");
+CREATE INDEX IF NOT EXISTS "IX_CajaAuditoria_IdsCajaAfectadasJson_FechaUtc" ON "CajaAuditoria"("IdsCajaAfectadasJson", "FechaUtc");
+CREATE INDEX IF NOT EXISTS "IX_TurnosMovimientos_IdCaja_FechaMovimiento_IdTurnoMovimientos" ON "TurnosMovimientos"("IdCaja", "FechaMovimiento", "IdTurnoMovimientos");
+CREATE INDEX IF NOT EXISTS "IX_GastosCaja_idCaja" ON "GastosCaja"("idCaja");
+CREATE INDEX IF NOT EXISTS "IX_valesOperarios_idCaja" ON "ValesOperarios"("idCaja");
 CREATE INDEX IF NOT EXISTS "GastosCaja_idCaja" ON "GastosCaja"("idCaja");
 CREATE UNIQUE INDEX IF NOT EXISTS "IX_ComprobantesRetiro_Codigo" ON "ComprobantesRetiro"("Codigo");
 CREATE UNIQUE INDEX IF NOT EXISTS "IX_EmailNotifications_IdTurno" ON "EmailNotifications"("IdTurno");

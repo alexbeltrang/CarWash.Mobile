@@ -40,6 +40,11 @@ Prueba independiente: recibo/logo legibles y snapshot anterior intacto tras edit
 
 ## Dependencies
 
+## Revision De Ancho 60 mm (2026-11-22)
+
+- [X] T013 [US3] Probar nombre largo/logo y snapshot a 60 mm y mantener regresion historica de 80 mm en ../CarWashApi.Tests/EmpresaTests.cs; actualizar spec/contrato/plan. Suite impresion/factura/empresa: 52/52 aprobadas, sin impresion fisica.
+- [X] T014 [US2] Completar UI fake de retiro en celular autorizado conectado; JVM 13/13 y APK/lint/test APK aprobados el 2026-11-22. RetiroScreenTest 5/5 aprobada el 2026-11-23 con paquetes temporales aislados, sin reemplazar app operativa ni borrar sus datos. Logo/nombre y capturas inspeccionados; paquetes temporales retirados. Evidencia en ../010-cierre-caja-confiable/quickstart.md. Sin despliegue ni impresion fisica.
+
 T001 -> T002 -> T003 -> US1/US2/US3 -> T010 -> T011 -> T012.
 Sin delegacion. Clientes independientes tras contrato; cambios de impresion se
 validan antes de comunicaciones. MVP ficha empresarial no sustituye alcance completo.

@@ -17,6 +17,23 @@ No cambiar serializacion global ni devolver entidades EF desde las rutas nuevas.
 Mantener compatibilidad de login y del historico, excepto el acceso anonimo a lecturas
 de movimientos, que deja de permitirse durante el despliegue coordinado.
 
+## Precision Decimal TEXT - 2026-11-24
+
+Contrato HTTP/JSON sin cambios. Con TEXT monetario la suma SQL de SQLite no
+garantiza decimal exacto; el servicio agrega proyeccion minima por lotes512 en
+la misma transaccion diferida, antes del cursor externo. Total y grupos incluyen
+todo el filtro y mantienen CREDITO. Overflow y suma que redondearia se rechazan
+por503 INVALID_SOURCE_DATA mediante el manejo existente, no fallback o subtotal.
+Pruebas verifican extremos, credito, cursor, ausencia de SUM SQL/CAST REAL y
+10000 filas/P95312.99ms. Evidencia P2 en ../../010-cierre-caja-confiable/quickstart.md.
+Solo fixtures TEMP; no instalacion ni compatibilidad operativa FLOAT aprobada.
+
+P3 decimal de010 verificada2026-11-24: mismo HTTP/JSON, DDL SQLite vacio TEXT
+compatible con EF,386/386 regresiones API/probe desktop1/1 y JVM122/122 pasan.
+Builds/lint TEMP, sin despliegue ni lectura de bases conservadas; P4 no ejecutada.
+Evidencia nueva de compatibilidad, no certificacion de almacenamiento FLOAT real:
+../../010-cierre-caja-confiable/quickstart.md seccion P3.
+
 ## Sesion y autorizacion
 
 ### POST /api/Auth/login

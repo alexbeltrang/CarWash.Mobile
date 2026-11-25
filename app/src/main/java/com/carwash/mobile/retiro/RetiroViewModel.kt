@@ -15,7 +15,7 @@ data class RetiroState(
     val plate: String = "",
     val receipt: RetiroReceipt? = null, val busy: Boolean = false,
     val error: RetiroError? = null,
-    val printWidthMm: Int = 80, val printRequestId: String? = null, val printJob: PrintJob? = null,
+    val printWidthMm: Int = 60, val printRequestId: String? = null, val printJob: PrintJob? = null,
     val printHistoryLoaded: Boolean = false, val printCheckRequired: Boolean = false, val printError: Boolean = false,
 )
 
@@ -50,7 +50,7 @@ class RetiroViewModel(private val repository: RetiroRepository) : ViewModel() {
         }
     }
     fun printWidth(value: Int) {
-        if (!state.busy && value == 80 && !state.printCheckRequired && (state.printRequestId == null || state.printJob != null))
+        if (!state.busy && value == 60 && !state.printCheckRequired && (state.printRequestId == null || state.printJob != null))
             state = state.copy(printWidthMm = value)
     }
 

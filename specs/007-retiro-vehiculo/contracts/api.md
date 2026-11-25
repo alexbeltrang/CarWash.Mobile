@@ -45,11 +45,11 @@ autorizada y confirmada por el usuario, sin usar turnos/clientes reales.
 Android muestra solo la fecha de ingreso en la zona horaria local del dispositivo; el
 servidor conserva la fecha de entrega UTC y el encargado de la primera entrega.
 
-## Solicitar impresion central (revision 2026-11-06)
+## Solicitar impresion central (revision 2026-11-22: 60 mm)
 
 POST /api/RetiroVehiculos/{idTurno}/impresiones
-JSON: { "solicitudId": "6b1f67d0-584a-4a95-88dd-c61c43d61fe5", "anchoMm": 80 }.
-Bearer existente; nuevas solicitudes solo de 80 mm. No aceptar nombre/ruta de impresora ni texto del
+JSON: { "solicitudId": "6b1f67d0-584a-4a95-88dd-c61c43d61fe5", "anchoMm": 60 }.
+Bearer existente; nuevas solicitudes solo de 60 mm (valor predeterminado si se omite). No aceptar nombre/ruta de impresora ni texto del
 cliente. 202 Accepted con Location a GET del trabajo, tambien para repeticion
 de la misma solicitud compatible. UUID incompatible con otro turno/ancho: 409.
 GET /api/RetiroVehiculos/impresiones/{solicitudId} devuelve trabajo existente.
@@ -67,6 +67,10 @@ previos al envio: FAILED. SUBMITTED solo acredita envio al controlador Windows.
 Los clientes conservan UUID si se pierde respuesta y consultan/reutilizan esa
 solicitud antes de crear otra. Reimpresion requiere nueva accion explicita.
 Vista previa sigue local; Imprimir en ambos clientes solicita la cola del servidor.
+GET admite trabajos historicos de 58/80 mm, sin mutarlos ni reencolarlos.
+Ancho distinto de 60 en un POST nuevo: 400 INVALID_PRINT_INPUT; UUID existente
+incompatible con turno/ancho: 409 PRINT_REQUEST_CONFLICT. Una copia nueva usa
+UUID nuevo y 60 mm, conservando la confirmacion y consulta previa del cliente.
 
 Configuracion local de servidor fuera de Git: `%PROGRAMDATA%/SplashCar/printing.json`
 con seccion Printing (Enabled, PrinterName). API debe reiniciarse para aplicarla.
@@ -81,7 +85,7 @@ POST /api/RetiroVehiculos/{idTurno}/impresiones/ingreso
 JSON: { "idServicios": [1, 2] }. Bearer existente.
 Ambos clientes llaman automaticamente solo despues de confirmar nuevo turno y
 todos los servicios. La API compara servicios activos, asigna UUID estable por
-turno y encola una sola copia de 80 mm. Repetir devuelve el mismo trabajo, aun
+turno y encola una sola copia nueva de 60 mm. Repetir devuelve el mismo trabajo, aun
 si ya termino; no reinicia FAILED/UNKNOWN/SUBMITTED. 202 con Location, 400 datos
 invalidos, 409 servicios incompletos, 401 sin sesion, 503 impresora no configurada.
 No bloquear ni repetir el guardado ante fallo de impresion; consultar estado o
@@ -90,5 +94,7 @@ Android oculta el aviso rutinario de impresion en el formulario; conserva la
 confirmacion de ingreso y advertencias FAILED/UNKNOWN. Sin cambios al contrato HTTP.
 Documento sin QR/codigo; texto y valores congelados al solicitar. Mantener
 lectura de trabajos antiguos y DTO de comprobante legado por compatibilidad.
-Termica usa formato nominal de 80 mm del controlador; HP imprime franja de
+Si el UUID automatico ya corresponde a un trabajo de 58/80 mm, devolverlo
+sin alterar ancho, texto ni estado y sin crear otra copia.
+Termica usa formato nominal de 60 mm del controlador; HP imprime franja de
 contenido de ese ancho en hoja normal, no acredita papel termico.

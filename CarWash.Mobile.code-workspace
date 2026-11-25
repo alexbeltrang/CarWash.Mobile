@@ -1,0 +1,12 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"name": "CarWashApi.Tests",
+			"path": "../CarWashApi.Tests"
+		}
+	],
+	"settings": {}
+}

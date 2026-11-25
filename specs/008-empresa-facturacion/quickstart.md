@@ -1,12 +1,20 @@
 # Validacion: empresa y recibos
 
+Revision vigente 2026-11-22: nuevas copias de 60 mm, con logo/texto y snapshot
+historico preservado. Suite impresion/factura/empresa 52/52 aprobada; Android
+JVM/APK/lint aprobados; UI fake RetiroScreenTest 5/5 aprobada en celular el
+2026-11-23, con logo/nombre largo y tres capturas inspeccionadas. Paquetes
+temporales retirados, app operativa intacta. Sin nuevo
+despliegue ni papel. [Evidencia](../010-cierre-caja-confiable/quickstart.md).
+Las pruebas/despliegues fechados abajo son historicos y no acreditan UI/papel a60.
+
 Pruebas con SQLite temporal y clientes simulados, sin escribir empresa ficticia
 en base real ni imprimir/enviar notificaciones reales.
 
 API: casos EmpresaTests para permisos, revision, datos/logo y snapshot de recibo.
 Android: JVM, assembleDebug, assembleDebugAndroidTest y lintDebug; Compose fisico.
 Escritorio: MSBuild aislado y pruebas de formulario/cliente compilado existentes.
-Verificar nombre largo/logo en 80 mm, fallo de lectura sin emisor incorrecto y
+Verificar nombre largo/logo en 60 mm, fallo de lectura sin emisor incorrecto y
 preservacion de trabajos antiguos. Electronica no implementada en esta fase.
 
 Despliegue: autorizacion de reinicio, respaldo de API/escritorio/base/configuracion

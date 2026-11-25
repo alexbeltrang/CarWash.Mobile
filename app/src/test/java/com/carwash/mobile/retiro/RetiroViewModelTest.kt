@@ -13,6 +13,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import java.math.BigDecimal
+import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RetiroViewModelTest {
@@ -64,6 +65,7 @@ class RetiroViewModelTest {
         model.editPlate("ABC123"); model.search(); runCurrent()
         model.print(); runCurrent()
         assertEquals(1, source.printRequests.size)
+        assertEquals(60, model.state.printJob?.anchoMm)
         assertEquals("SUBMITTED", model.state.printJob?.estado)
         assertFalse(model.state.printCheckRequired)
         model.print(); runCurrent()
@@ -87,6 +89,22 @@ class RetiroViewModelTest {
         assertEquals(source.printRequests.single(), model.state.printRequestId)
         model.print(); runCurrent()
         assertEquals(1, source.printRequests.size)
+    }
+
+    @Test fun historicalJobReprintsAtSixtyMillimetersWithNewUuid() = runTest(dispatcher) {
+        val original = PrintJob(UUID.randomUUID().toString(), 10, 80, "FAKE USB", "SUBMITTED", "2026-11-06T15:00:00Z", "2026-11-06T15:00:00Z")
+        val source = FakeRetiro().apply { printJob = original }
+        val model = RetiroViewModel(source)
+        model.editPlate("ABC123"); model.search(); runCurrent()
+        model.printWidth(80)
+        assertEquals(60, model.state.printWidthMm)
+        model.print(); runCurrent()
+        assertTrue(source.printRequests.isEmpty())
+        model.print(newCopy = true); runCurrent()
+        assertEquals(60, model.state.printJob?.anchoMm)
+        assertNotEquals(original.solicitudId, model.state.printRequestId)
+        assertEquals(80, original.anchoMm)
+        assertEquals(0, source.confirmations)
     }
 
     private class FakeRetiro : RetiroRepository {

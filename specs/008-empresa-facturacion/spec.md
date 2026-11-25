@@ -37,7 +37,7 @@ como razon social ni nombre del emisor.
 
 **Why this priority**: Mantener una identidad coherente en los puntos de atencion.
 **Independent Test**: Modificar nombre y logo en escritorio y comprobar que se
-reflejan en las aplicaciones y en un nuevo recibo simulado de 80 mm.
+reflejan en las aplicaciones y en un nuevo recibo simulado de 60 mm.
 **Acceptance Scenarios**:
 1. **Given** empresa configurada, **When** se consulta su informacion actual,
    **Then** ambas aplicaciones y nuevos documentos muestran esa identidad.
@@ -91,7 +91,7 @@ simulado; un trabajo ya encolado conserva los datos y total originales.
   validar imagen y limites, conservar legibilidad y no guardar rutas locales
   como referencia compartida con Android.
 - **FR-006**: Mostrar identidad del autolavado en las aplicaciones, recibos de
-  80 mm y documentos digitales. CarWash identifica al software, no al emisor.
+  60 mm y documentos digitales. CarWash identifica al software, no al emisor.
   Android y escritorio muestran nombre/logo despues de autenticarse; antes del
   acceso permanece la identificacion del software. WhatsApp manual incorpora
   datos empresariales en texto: su enlace no adjunta el logo como imagen.
@@ -130,8 +130,13 @@ simulado; un trabajo ya encolado conserva los datos y total originales.
 - **SC-003**: Cero recibos presentados como facturas electronicas validadas.
 - **SC-004**: Cambiar empresa no vuelve a registrar ingresos ni imprimir por si solo.
 - **SC-005**: Editar empresa no cambia trabajos de impresion ya encolados.
-- **SC-006**: Recibo de 80 mm con nombre largo y logo permitido conserva todos
+- **SC-006**: Recibo de 60 mm con nombre largo y logo permitido conserva todos
   los datos legibles; Android permanece sin edicion empresarial ni entrega.
+
+Revision 2026-11-22: ancho nuevo aprobado de 60 mm; conservar snapshots y
+lectura de trabajos historicos 58/80 mm. No cambia identidad, logo ni datos de
+empresa. Evidencia aislada y bloqueo Android en ../010-cierre-caja-confiable/quickstart.md;
+no se repite despliegue ni prueba fisica en esta revision.
 
 ## Assumptions
 

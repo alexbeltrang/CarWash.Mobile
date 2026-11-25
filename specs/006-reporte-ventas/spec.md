@@ -8,6 +8,23 @@
 
 **Input**: User description: "Reporte de ventas en la app movil con acceso desde un menu o navegacion apropiada. Filtrar por rango de fechas obligatorio, forma de pago y operario opcionales; evaluar otros filtros utiles. Los filtros no seleccionados incluyen todos sus valores y los seleccionados deben determinar la informacion mostrada."
 
+## Revision Decimal TEXT - 2026-11-24
+
+P2 de010 cambia solo persistencia/desempeno interno: monto de movimiento TEXT
+exacto, total y grupos calculados con decimal por lotes512 dentro de la misma
+lectura coherente. No usar SUM SQLite sobre texto. Se mantienen movimientos,
+CREDITO, filtros, orden y resumen global independiente del cursor. Overflow o
+perdida de precision responde503 INVALID_SOURCE_DATA, nunca total redondeado.
+264/264 casos caja/reporte pasan en fixtures TEMP; P95 reporte10000 filas312.99ms.
+Evidencia: ../010-cierre-caja-confiable/quickstart.md, seccion P2. Sin despliegue,
+API operativa o acceso a bases conservadas; DDL y clientes pendientes de P3.
+
+P3 de010 verificada2026-11-24: DDL SQLite vacio compatible TEXT, API386/386,
+build desktop x64/probe1/1, Android JVM122/122/APK/lint(18 warnings/0 errores).
+P95 nuevo reporte374.35ms para10000 filas. No cambios de contrato/UI, bases
+conservadas no abiertas, sin instalacion/conectados/API operativa. P4 pendiente.
+Esta evidencia sustituye la puerta P3 pendiente del checkpoint P2 anterior.
+
 ## Clarifications
 
 ### Session 2026-11-03

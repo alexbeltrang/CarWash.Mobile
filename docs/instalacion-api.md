@@ -1,5 +1,24 @@
 # Instalar CarWash API en otra maquina (Windows + IIS)
 
+## Entrega local instalada - 2026-11-25
+
+La entrega con candidata limpia se instalo en este PC y Android conectado:
+API autocontenida en `C:\Program Files\CarWashApi`, tarea `CarWashApi`
+SYSTEM/Highest al iniciar Windows, TCP5197 solo Private/LocalSubnet, escritorio
+actualizado en su directorio existente y APK actualizado con `adb install -r`.
+Lecturas API desde PC200 y proteccion401 verificadas; arranque real de escritorio,
+hash del APK instalado y conservacion de firstInstallTime aprobados.
+TCP desde celular verificado; HTTP directo por helper ADB no confirmado,
+sin nueva aceptacion manual financiera/impresion ni datos ficticios.
+
+Originales y respaldo fresco restaurable conservados antes de activar la
+candidata con15 columnas monetarias TEXT y maestros intactos. Antes de cualquier
+reversion, respaldar tambien las operaciones posteriores: no restaurar a ciegas
+el historial anterior. Hashes, rutas y limites:
+[evidencia de entrega](../specs/010-cierre-caja-confiable/quickstart.md).
+Fue una instalacion local coordinada, **no se genero un Setup.exe nuevo**:
+no confundir el instalador historico siguiente con los binarios entregados.
+
 ## Opcion rapida: instalador .exe
 
 `installer\output\CarWashApi-Setup.exe` (se genera con `installer\build.ps1`) instala todo sin IIS ni .NET:

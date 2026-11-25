@@ -9,7 +9,8 @@ Ficha unica Empresa en SQLite API, GET autenticado para clientes y PUT protegido
 por politica Administrador. Edicion WinForms solamente; Android consulta en memoria.
 Logo PNG normalizado, limitado y compartido como base64. Snapshot JSON de texto
 y logo dentro de Texto del trabajo existente, con lectura compatible de texto legado.
-La impresora Windows dibuja logo y texto dentro del ancho actual de 80 mm.
+La impresora Windows dibuja logo y texto dentro del ancho actual de 60 mm
+(revision aprobada 2026-11-22); trabajos historicos conservan su snapshot/ancho.
 Comunicaciones y encabezados usan la identidad empresarial; CarWash sigue siendo software.
  
 ## Technical Context

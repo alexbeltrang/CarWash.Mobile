@@ -63,7 +63,7 @@ fun RetiroScreen(model: RetiroViewModel, onBack: () -> Unit) {
                     }
                 }
                 Text(stringResource(R.string.pickup_total, money(receipt.total)), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.pickup_print_width, 80), modifier = Modifier.testTag("pickupPrintWidth80"))
+                Text(stringResource(R.string.pickup_print_width, state.printWidthMm), modifier = Modifier.testTag("pickupPrintWidth60"))
                 Button(onClick = { focus.clearFocus(); if (state.printJob != null) reprintDialog = true else model.print() },
                     enabled = !state.busy && state.printHistoryLoaded && !state.printCheckRequired && state.printJob?.estado !in listOf("PENDING", "SUBMITTING"),
                     modifier = Modifier.fillMaxWidth().testTag("pickupPrint")) {

@@ -90,6 +90,7 @@ class RetiroScreenTest {
 
     @Test fun receiptReprintHasNoDeliveryControlsAtNarrowWidth() {
         search()
+        rule.onNodeWithTag("pickupPrintWidth60").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Reimpresión del recibo").assertIsDisplayed()
         rule.onNodeWithText("Reimprimir").assertIsDisplayed()
         rule.onNodeWithText("Retiro").assertDoesNotExist()
@@ -113,7 +114,7 @@ class RetiroScreenTest {
         rule.onNodeWithTag("pickupConfirm").assertDoesNotExist()
         rule.onNodeWithTag("pickupPrint").performScrollTo().performClick()
         rule.onNodeWithTag("pickupPrintStatus").performScrollTo().assertIsDisplayed()
-        rule.runOnIdle { assertEquals(1, source.prints.size); assertEquals(0, source.deliveries) }
+        rule.runOnIdle { assertEquals(1, source.prints.size); assertEquals(60, source.printJob?.anchoMm); assertEquals(0, source.deliveries) }
     }
 
     @Test fun printUsesServerQueueAndAnotherCopyRequiresConfirmation() {

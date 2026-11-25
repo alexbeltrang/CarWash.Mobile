@@ -1,5 +1,11 @@
 # Verification: Factura papel
 
+Revision vigente 2026-11-22: nuevas solicitudes y vista previa de factura a60 mm;
+lectura historica conserva ancho/snapshot y UUID incompatible recibe409 sin
+modificar trabajos. Suite impresion/factura/empresa 52/52 y probe1/1 aprobados.
+Sin despliegue, facturas reales ni papel; [evidencia](../010-cierre-caja-confiable/quickstart.md).
+Los resultados/despliegues fechados abajo son evidencia historica de80 mm.
+
 SQLite temporal, empresa/comprador/autorizacion sinteticos exclusivamente en pruebas.
 Probar permisos y revision de configuracion, vigencia/rango, IVA0 y fraccionario,
 emision repetida/concurrente, rechazo de abonos, snapshots y cobros conservados.
@@ -8,7 +14,7 @@ Cola simulada; ningun documento real ni envio a DIAN, SMTP o impresora de prueba
 API: dotnet test con artifacts-path temporal y RunUsbPrintTests=false.
 Escritorio: MSBuild con OutputPath/IntermediateOutputPath temporales y probe compilado;
 habilitar RunDesktopCompatibilityTests=true (por defecto se excluye).
-Recibo80mm: bitmap/paginacion con texto/logo largo; inspeccionar captura.
+Recibo60mm: bitmap/paginacion con texto/logo largo; conservar regresion historica80mm.
 No certificar cumplimiento legal. Datos reales/autorizacion y asesor fiscal
 corresponden al negocio. Despliegue posterior con aprobacion nueva y respaldo.
 

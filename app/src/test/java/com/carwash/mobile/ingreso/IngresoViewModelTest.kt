@@ -1,5 +1,6 @@
 package com.carwash.mobile.ingreso
 
+import com.carwash.mobile.auth.Session
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +25,78 @@ class IngresoViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun authenticatedFormUsesLoginServerWithoutOverwritingPrimaryOrTryingBackup() = runTest(dispatcher) {
+        val settings = MemorySettings().apply { backupUrl = "http://192.168.1.20:5197/" }
+        val session = Session(1, "Test", false, settings.backupUrl, "test-token")
+        val requested = mutableListOf<String>()
+        val model = IngresoViewModel(settings, session = session) { url ->
+            requested += url
+            FakeRepository()
+        }
+        runCurrent()
+        assertTrue(model.state.connected)
+        assertEquals(listOf(session.baseUrl), requested)
+        assertEquals("http://10.0.2.2:5197/", settings.serverUrl)
+        assertEquals(session.baseUrl, settings.backupUrl)
+        assertEquals("", model.state.backupUrl)
+        model.connect(settings.serverUrl)
+        runCurrent()
+        assertEquals(NoticeKind.INVALID_SERVER, model.state.notice?.kind)
+        assertEquals(listOf(session.baseUrl), requested)
+    }
+
+    @Test
+    fun unauthorizedLoadRequiresLoginWithoutClearingPendingTurnOrTryingAnotherServer() = runTest(dispatcher) {
+        val settings = MemorySettings().apply {
+            backupUrl = "http://192.168.1.20:5197/"
+            pendingTurn = "T-PENDING"
+        }
+        var attempts = 0
+        val model = IngresoViewModel(settings) {
+            object : IngresoRepository by FakeRepository() {
+                override suspend fun load(): Catalog {
+                    attempts++
+                    throw IngresoSessionRequiredException()
+                }
+            }
+        }
+        runCurrent()
+        assertEquals(1, attempts)
+        assertEquals(NoticeKind.SESSION_REQUIRED, model.state.notice?.kind)
+        assertFalse(model.state.connected)
+        assertFalse(model.state.loading)
+        assertTrue(model.state.reviewRequired)
+        assertEquals("T-PENDING", settings.pendingTurn)
+    }
+
+    @Test
+    fun expiredSessionBeforeWriteRequiresLoginButAfterWritePreservesReview() = runTest(dispatcher) {
+        val source = FakeRepository()
+        val model = model(source)
+        runCurrent()
+        fill(model)
+        source.sessionRequiredOnSave = true
+        model.save()
+        runCurrent()
+        assertEquals(NoticeKind.SESSION_REQUIRED, model.state.notice?.kind)
+        assertFalse(model.state.reviewRequired)
+        assertFalse(model.state.connected)
+        assertEquals(0, source.calls)
+
+        source.sessionRequiredOnSave = false
+        model.connect(model.state.serverUrl)
+        runCurrent()
+        source.sessionRequiredAfterWrite = true
+        model.save()
+        runCurrent()
+        assertEquals(NoticeKind.REVIEW_REQUIRED, model.state.notice?.kind)
+        assertTrue(model.state.reviewRequired)
+        assertEquals("T-20261028-001", model.state.pendingNumber)
+        assertFalse(model.state.connected)
+        assertEquals(1, source.calls)
+    }
 
     @Test
     fun typeChangeClearsSelectionAndTotals() = runTest(dispatcher) {
@@ -660,6 +733,8 @@ class IngresoViewModelTest {
         var calls = 0
         var lastLookup: String? = null
         var failLoad = false
+        var sessionRequiredOnSave = false
+        var sessionRequiredAfterWrite = false
         var failAfterWrite = false
         var saveGate: CompletableDeferred<Unit>? = null
         var lookupGate: CompletableDeferred<PlateLookup>? = null
@@ -713,8 +788,10 @@ class IngresoViewModelTest {
         }
 
         override suspend fun register(form: IngresoForm, beforeWrite: (String) -> Unit): SavedTurn {
+            if (sessionRequiredOnSave) throw RegistrationException(false, null, IngresoSessionRequiredException())
             calls++
             beforeWrite("T-20261028-001")
+            if (sessionRequiredAfterWrite) throw RegistrationException(true, "T-20261028-001", IngresoSessionRequiredException())
             saveGate?.await()
             if (failAfterWrite) throw RegistrationException(true, "T-20261028-001", IOException())
             return SavedTurn(1, "T-20261028-001")

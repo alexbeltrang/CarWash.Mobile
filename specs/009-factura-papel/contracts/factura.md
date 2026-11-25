@@ -29,9 +29,14 @@ GET /api/Facturas/turnos/{id}: 200 snapshot o 204 si no emitida.
 POST /api/Facturas/turnos/{id}: solicitudId UUID, comprador, empresaRevision,
 configuracionRevision; 201 documento, repetir UUID/turno devuelve documento original.
 Otro UUID sobre turno ya facturado:409, consultar original. No alterar factura.
-POST /api/Facturas/{id}/impresiones: solicitudId UUID/anchoMm80; 202 job existente
+POST /api/Facturas/{id}/impresiones: solicitudId UUID/anchoMm60; 202 job existente
 de impresora Windows, reutilizar snapshot de factura. Recuperacion via GET
 /api/RetiroVehiculos/impresiones/{uuid}; ninguna credencial/printer cliente.
+Revision 2026-11-22: nuevos trabajos exclusivamente de 60 mm (predeterminado
+si se omite); otro ancho recibe 400 INVALID_PRINT_INPUT. UUID ya usado con
+otro ancho/documento recibe 409 PRINT_REQUEST_CONFLICT, sin cambios. GET/ultima
+conservan trabajos historicos 58/80 mm; otra copia requiere UUID nuevo de 60 mm.
+Vista previa nueva de escritorio: 60 mm (236 centesimas de pulgada).
 GET /api/Facturas/{id}/impresiones/ultima: 200 ultimo job exclusivo de factura
 o 204; no mezcla impresiones de ingreso. Identidad de factura incluida en snapshot.
 

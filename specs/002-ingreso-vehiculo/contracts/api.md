@@ -15,6 +15,9 @@ Confirmar una lectura no inicia la secuencia de escrituras.
   idTipoVehiculo, precio, precioBaseComision}. Precios nulos equivalen a cero.
 - GET `/api/CajaDiaria/getCajaActiva`: {idCaja, estado, ...}; 404 sin caja.
   El servidor usa estado=true, sin comprobar fecha; el movil respeta este criterio.
+  Desde spec010 requiere Bearer del login existente, incluida la reconsulta
+  previa al guardado. HTTP401 requiere nuevo login y no significa fallo de red.
+  El formulario autenticado usa solo el servidor emisor, sin alternos ni redirects.
 - GET `/api/Turnos/BuscarPorPlaca?placa=...`: ultimo vehiculo
   {idTipoVehiculo, nombreCliente, numeroCelular, marca, ...}; 404 si no existe.
 - GET `/api/Turnos/HistorialPorPlaca?placa=...`: lista {idTurno,
