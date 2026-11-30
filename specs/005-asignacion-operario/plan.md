@@ -6,22 +6,25 @@
 
 La app móvil agrega inicio de sesión (usuario y perfil existentes, vía
 `api/auth/login`), una lista de vehículos en proceso con su operario y, solo para
-el perfil Administrador, la asignación y reasignación de operario. El API
-existente se extiende con un endpoint transaccional de asignación y con el
-`idOperario` en la lista de vehículos en proceso. El cobro, la caja y la nómina
+el perfil Administrador, la asignación y reasignación de operario. La escritura
+usa el comando auditado de caja existente, requiere caja operativa abierta y no
+registra movimientos de dinero. El administrador también puede liberar un
+operario cuyo servicio terminó aunque el vehículo siga esperando retiro; la
+liberación conserva el operario y su comisión en el turno original, pero lo
+deja disponible para otro. El cobro, la administración de caja y la nómina
 permanecen en el WinForm.
 
 ## Technical Context
 
 **Language/Version**: Kotlin/JVM 17 (Android); C#/.NET 9 (API existente)
 **Primary Dependencies**: Jetpack Compose, Retrofit/Gson (ya presentes); ASP.NET Core, EF Core SQLite (API)
-**Storage**: SQLite existente de CarWashApi (`Turnos`, `Operarios`, `Usuarios`); la app no persiste credenciales; recuerda la sesión (IdUser, nombre, perfil) hasta cerrar sesión
+**Storage**: SQLite existente de CarWashApi (`Turnos`, `Operarios`, `Usuarios`, `CajaOperaciones`); la app conserva la sesión cifrada con Android Keystore y envía el access token Bearer para operaciones autenticadas
 **Testing**: JUnit/MockWebServer en la app; pruebas Compose instrumentadas; pruebas de controlador del API sobre SQLite temporal
 **Target Platform**: Android API 26+ y API en Windows (red local, puerto 5197)
 **Project Type**: Aplicación móvil + API web
 **Performance Goals**: Asignar en menos de 30 s desde abrir la lista (SC-001); respuesta del API en menos de 2 s en red local
-**Constraints**: Sin sesión ni contraseña guardadas (FR-012); HTTP solo en red privada; sin registros ficticios en la base real; asignación atómica
-**Scale/Scope**: Decenas de vehículos y operarios al día; 3 pantallas nuevas (login, lista, asignación)
+**Constraints**: Sin sesión ni contraseña guardadas (FR-012); HTTP solo en red privada; sin registros ficticios en la base real; asignación atómica e idempotente bajo la revisión de la caja abierta
+**Scale/Scope**: Decenas de vehículos y operarios al día; pantallas de login, lista, asignación, reasignación y liberación
 
 ## Constitution Check
 
@@ -34,7 +37,7 @@ permanecen en el WinForm.
 - V. Experiencia móvil accesible: PASS; textos en recursos.
 - Restricción "sin pagos": PASS; FR-008 deja el cobro fuera.
 
-Reevaluación tras el diseño: sin violaciones nuevas. Riesgo residual documentado en [research.md](./research.md) (no hay tokens; la autorización del API se basa en el usuario enviado).
+Reevaluación tras el diseño: sin violaciones nuevas. La asignación usa `POST api/Turnos/{id}/operario` y adjunta el token de la sesión autenticada; el actor se deriva de esa sesión, no de un `idUsuario` enviado por el cliente. El antiguo `PUT` queda retirado por el API.
 
 ## Project Structure
 
@@ -57,14 +60,17 @@ CarWash.Mobile/
 └── app/src/androidTest/
 
 CarWashApi/ (C:\Work\CarWashApi)
-├── Controllers/TurnosController.cs     # nuevo PUT {id}/Operario; idOperario en VehiculosEnProceso
+├── Controllers/TurnosController.cs     # POST {id}/operario auditado; idOperario en VehiculosEnProceso
 ├── Controllers/OperariosController.cs  # OperadoresDisponibles (existente)
+├── Controllers/CajaDiariaController.cs # caja activa y resumen/revision
 └── DTOs/
 ```
 
-**Structure Decision**: La app consume la misma API que el WinForm. La regla de
-asignación (turno abierto, operario activo y libre, perfil Administrador) vive en
-el API para que el WinForm y el móvil compartan el mismo resultado.
+**Structure Decision**: La app consume el mismo comando auditado que el WinForm.
+El API verifica sesion, caja abierta y revision, turno en proceso, operario
+activo/libre y comision; para liberar establece `OperadorOcupado = false` sin
+borrar la atribucion del turno. Persiste la operacion idempotente y su auditoria
+sin registrar un movimiento monetario.
 
 ## Phases
 

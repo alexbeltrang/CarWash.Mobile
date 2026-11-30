@@ -48,7 +48,10 @@ fun AsignacionScreen(model: AsignacionViewModel, onBack: () -> Unit, onLogout: (
                     IconButton(onClick = onLogout) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, stringResource(R.string.logout))
                     }
-                    IconButton(onClick = model::refresh, enabled = !state.loading) {
+                    IconButton(
+                        onClick = model::refresh,
+                        enabled = !state.loading && !state.saving && state.retryableChange == null,
+                    ) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
                     }
                 },
@@ -70,9 +73,13 @@ fun AsignacionScreen(model: AsignacionViewModel, onBack: () -> Unit, onLogout: (
                             modifier = Modifier.clickable(enabled = model.canAssign) { model.select(vehicle) },
                             headlineContent = { Text(vehicle.placa.orEmpty()) },
                             supportingContent = {
+                                val operatorName = vehicle.operatorName
                                 Text(
-                                    vehicle.operatorName?.let { stringResource(R.string.vehicle_operator, it) }
-                                        ?: stringResource(R.string.vehicle_unassigned),
+                                    when {
+                                        operatorName == null -> stringResource(R.string.vehicle_unassigned)
+                                        vehicle.operadorOcupado == false -> stringResource(R.string.vehicle_operator_released, operatorName)
+                                        else -> stringResource(R.string.vehicle_operator, operatorName)
+                                    },
                                 )
                             },
                             overlineContent = { Text(listOfNotNull(vehicle.tipoVehiculo, vehicle.marca).joinToString(" · ")) },
@@ -103,16 +110,33 @@ fun AsignacionScreen(model: AsignacionViewModel, onBack: () -> Unit, onLogout: (
                     }
                 }
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = model::dismiss, enabled = !state.saving) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                if (vehicle.canReleaseOperator) {
+                    TextButton(onClick = model::release, enabled = !state.saving && state.retryableChange?.release != false) {
+                        Text(stringResource(if (state.saving) R.string.assign_releasing else R.string.assign_release))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = model::dismiss,
+                    enabled = !state.saving && state.retryableChange == null,
+                ) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 }
 
 private fun messageRes(message: AsignacionMessage) = when (message) {
     AsignacionMessage.ASSIGNED -> R.string.assign_assigned
+    AsignacionMessage.RELEASED -> R.string.assign_released
+    AsignacionMessage.SESSION_REQUIRED -> R.string.assign_session_required
     AsignacionMessage.FORBIDDEN -> R.string.assign_forbidden
     AsignacionMessage.NOT_FOUND -> R.string.assign_not_found
+    AsignacionMessage.NO_OPEN_CASH -> R.string.assign_no_open_cash
+    AsignacionMessage.COMMISSION_REQUIRED -> R.string.assign_commission_required
+    AsignacionMessage.API_UPDATE_REQUIRED -> R.string.assign_api_update_required
     AsignacionMessage.CONFLICT -> R.string.assign_conflict
+    AsignacionMessage.OPERATION_UNKNOWN -> R.string.assign_operation_unknown
     AsignacionMessage.ERROR -> R.string.assign_error
 }

@@ -91,7 +91,10 @@ class IngresoRepositoryTest {
 
     @Test
     fun validatesRequiredFieldsAndMoneyWithoutGuessingGrouping() {
-        assertEquals(4, IngresoForm().errors().size)
+        assertEquals(3, IngresoForm().errors().size)
+        assertFalse(FormError.EMAIL in IngresoForm(email = "").errors())
+        assertFalse(FormError.EMAIL in IngresoForm(email = "   ").errors())
+        assertTrue(FormError.EMAIL in IngresoForm(email = "correo-invalido").errors())
         assertTrue(valid.errors().isEmpty())
         assertEquals(BigDecimal("20000.50"), parseAmount("20000,50"))
         assertNull(parseAmount("20.000"))
@@ -151,27 +154,54 @@ class IngresoRepositoryTest {
         respond(
             200,
             """{"idTurno":9,"numeroTurno":"T-1","nombreCliente":"ANA","numeroCelular":"3","correoElectronico":"a@b.co",
-            "marca":"KIA","observaciones":"","idTipoVehiculo":3,"valor":50000,"valorBaseComision":40000,"idServicios":[1,2]}""",
+            "marca":"KIA","observaciones":"","idTipoVehiculo":3,"valor":50000,"valorBaseComision":40000,"idServicios":[1,2],
+            "idCaja":30,"revisionCaja":7,"versionTurno":"version-1"}""",
         )
         val inProcess = repository.lookup("ABC123").inProcess
         assertEquals(9, inProcess?.idTurno)
         assertEquals(listOf(1, 2), inProcess?.idServicios)
+        assertEquals(30, inProcess?.idCaja)
+        assertEquals(7L, inProcess?.revisionCaja)
+        assertEquals("version-1", inProcess?.versionTurno)
         assertTrue(server.takeRequest().path!!.contains("api/Turnos/BuscarPorPlaca"))
         assertTrue(server.takeRequest().path!!.contains("api/Turnos/HistorialPorPlaca"))
         assertTrue(server.takeRequest().path!!.contains("api/Turnos/EnProcesoPorPlaca?placa=ABC123"))
     }
 
     @Test
-    fun updateInProcessSendsEditableFieldsAndServicesOnly() = runTest {
-        respond(204, "")
-        repository.updateInProcess(9, valid.copy(customer = " ana ", brand = "kia"))
+    fun updateInProcessUsesAuditedCommandWithVersionAndSelectedServices() = runTest {
+        respond(200, """{"idOperacion":"00000000-0000-0000-0000-000000000001","httpStatus":200}""")
+        repository.updateInProcess(9, 30, 7, "version-1", valid.copy(customer = " ana ", brand = "kia"))
         val request = server.takeRequest()
-        assertEquals("PUT", request.method)
-        assertEquals("/api/Turnos/9/EnProceso", request.path)
+        assertEquals("POST", request.method)
+        assertEquals("/api/Turnos/9/actualizacion-en-proceso", request.path)
         val body = request.body.readUtf8()
+        assertTrue(body.contains("\"confirmar\":true"))
+        assertTrue(body.contains("\"idCaja\":30"))
+        assertTrue(body.contains("\"revisionEsperada\":7"))
+        assertTrue(body.contains("\"versionTurnoEsperada\":\"version-1\""))
         assertTrue(body.contains("\"nombreCliente\":\"ANA\""))
         assertTrue(body.contains("\"idServicios\":[1,2]"))
         assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun updateInProcessMapsClosedCashAndStaleTurnCodesWithoutRetrying() = runTest {
+        respond(409, """{"code":"CAJA_CERRADA"}""")
+        try {
+            repository.updateInProcess(9, 30, 7, "version-1", valid)
+            fail("Expected closed cash")
+        } catch (_: CashClosedException) {
+            assertEquals(1, server.requestCount)
+        }
+
+        respond(409, """{"code":"STALE_TURN"}""")
+        try {
+            repository.updateInProcess(9, 30, 7, "version-1", valid)
+            fail("Expected stale update")
+        } catch (_: InProcessUpdateConflictException) {
+            assertEquals(2, server.requestCount)
+        }
     }
 
 

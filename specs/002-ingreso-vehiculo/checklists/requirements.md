@@ -16,7 +16,7 @@
 - [x] Requisitos verificables y escenarios de aceptacion definidos.
 - [x] Resultados medibles sin depender de tecnologia.
 - [x] Casos borde, dependencias y supuestos identificados.
-- [x] Alcance limitado al formulario original y conexion local.
+- [ ] Alcance limitado al formulario original y conexion local.
 
 ## Feature Readiness
 

@@ -446,6 +446,7 @@ private fun NoticeBanner(notice: Notice) {
         NoticeKind.SAVED -> R.string.saved_ingreso
         NoticeKind.SAVE_FAILED -> R.string.save_failed
         NoticeKind.REVIEW_REQUIRED -> R.string.review_required
+        NoticeKind.UPDATE_CONFLICT -> R.string.update_conflict
         NoticeKind.IN_PROCESS -> R.string.in_process_loaded
         NoticeKind.UPDATED -> R.string.updated_ingreso
     }

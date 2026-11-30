@@ -112,3 +112,27 @@ description: "Tareas de implementación de asignación de operario desde el móv
 1. Entregar MVP: Setup + Foundational + US1; validar escenarios 1-4.
 2. Agregar US2 y validar; luego US3.
 3. Ejecutar Polish y registrar evidencia real.
+
+---
+
+## Phase 7: Reparar autorización de asignación con la sesión vigente
+
+- [X] T025 [US1] Añadir pruebas MockWebServer para el encabezado Bearer en asignación y el mapeo de 401 a sesión vencida en `app/src/test/java/com/carwash/mobile/asignacion/AsignacionTest.kt`.
+- [X] T026 [US1] Pasar la sesión autenticada al repositorio de asignación, enviar su token Bearer y presentar 401 como sesión expirada en `app/src/main/java/com/carwash/mobile/asignacion/AsignacionRepository.kt`, `AsignacionViewModel.kt`, `AsignacionScreen.kt` y `MainActivity.kt`.
+- [X] T027 [US1] Verificar compilación, pruebas unitarias, Android instrumentado y actualizar los resultados de esta corrección en `specs/005-asignacion-operario/quickstart.md`.
+
+## Phase 8: Usar el comando auditado de caja del escritorio
+
+- [X] T028 [US1] Añadir pruebas MockWebServer para consultar caja activa/resumen, enviar `POST api/Turnos/{id}/operario`, validar el sobre confirmado y conservar UUID/cuerpo al reintentar un resultado incierto en `app/src/test/java/com/carwash/mobile/asignacion/AsignacionTest.kt`.
+- [X] T029 [US1] Reemplazar el `PUT` retirado por el comando auditado con caja abierta, revision esperada y token Bearer en `app/src/main/java/com/carwash/mobile/asignacion/AsignacionRepository.kt`.
+- [X] T030 [US1] Manejar caja cerrada, comision inválida, conflicto de revision, API desactualizada y reintento incierto en `AsignacionViewModel.kt`, `AsignacionScreen.kt` y `app/src/main/res/values/strings.xml`; agregar pruebas unitarias y Compose.
+- [X] T031 [US1] Actualizar criterios, plan, contrato, decisiones y escenarios de validacion en `specs/005-asignacion-operario/spec.md`, `plan.md`, `contracts/api.md`, `research.md` y `quickstart.md`.
+- [X] T032 [US1] Ejecutar pruebas unitarias, compilacion, lint y Android instrumentado; registrar resultados reales en `specs/005-asignacion-operario/quickstart.md`.
+
+## Phase 9: Liberar un operario de un vehículo pendiente de retiro
+
+- [X] T033 [US4] Especificar criterios de liberación, preservación de la atribución y estados del turno en `spec.md`, `data-model.md`, `contracts/api.md`, `plan.md`, `research.md` y `quickstart.md`.
+- [X] T034 [US4] Añadir al repositorio móvil el comando auditado de liberación y validar Bearer, caja, respuesta, conservación de atribución y reintento idempotente con MockWebServer en `AsignacionTest.kt`.
+- [X] T035 [US4] Implementar estado y acción de liberación solo para administradores en `AsignacionViewModel.kt` y `AsignacionScreen.kt`; refrescar vehículos tras la confirmación y preservar la acción ante resultado incierto.
+- [X] T036 [US4] Añadir textos localizados y pruebas JVM/Compose para liberación, disponibilidad del operario y conservación de la atribución en `strings.xml`, `AsignacionTest.kt` y `AsignacionScreenTest.kt`.
+- [X] T037 [US4] Ejecutar pruebas unitarias, `assembleDebug`, lint y pruebas instrumentadas conectadas; registrar evidencia y cualquier bloqueo en `quickstart.md`.

@@ -15,6 +15,14 @@
 - [x] T013 Usuario revisa perfil de red confiable y permisos necesarios de firewall privado.
 - [x] T014 Corregir desfase de zona horaria usando la fecha operativa de la API.
 
+## Edicion de turnos en proceso
+
+- [x] T015 Especificar y crear en API el comando autenticado de edición auditada, con caja abierta, versionado y transacción.
+- [x] T016 Agregar pruebas API para actualización completa, caja cerrada y rechazo de versiones desactualizadas.
+- [x] T017 Migrar el repositorio móvil al comando auditado y enviar la versión consultada del turno.
+- [x] T018 Conservar el formulario y mostrar errores específicos ante caja cerrada o conflicto de edición.
+- [x] T019 Validar pruebas JVM, instrumentadas, build y lint; actualizar evidencia documental.
+
 ## Evidencia
 
 - OpenAPI y tres lecturas de catalogos/caja respondieron 200 en localhost:5197.
@@ -50,3 +58,7 @@
 	actualizacion documental.
 - La API devuelve `X-Server-Date` en `ByFecha` sin parámetro; el móvil usa esa fecha
   para evitar generar turnos del día UTC cuando el servidor aún está en el día local.
+- API: `dotnet test Carwash.API.Tests.csproj --filter "FullyQualifiedName~TurnoInProcessUpdateTests|FullyQualifiedName~TurnoServicioCancellationTests"`: 9 pruebas, 0 fallos.
+- Móvil: `:app:testDebugUnitTest`: 139 pruebas, 0 fallos.
+- Móvil: `:app:assembleDebug :app:lintDebug :app:connectedDebugAndroidTest`: BUILD SUCCESSFUL; 73 resultados instrumentados en `25100RA69G` (Android 16), 1 omitido y 0 fallidos.
+- Las pruebas API usan SQLite temporal y las pruebas móviles no escriben datos reales. No se reinició la API externa ni se ejecutó una actualización real de turnos.

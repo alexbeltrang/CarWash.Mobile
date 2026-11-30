@@ -27,6 +27,7 @@ import com.carwash.mobile.ingreso.IngresoRepository
 import com.carwash.mobile.ingreso.IngresoScreen
 import com.carwash.mobile.ingreso.IngresoViewModel
 import com.carwash.mobile.ingreso.InProcessTurn
+import com.carwash.mobile.ingreso.NoticeKind
 import com.carwash.mobile.ingreso.PlateLookup
 import com.carwash.mobile.ingreso.RegistrationException
 import com.carwash.mobile.ingreso.RegistrationStage
@@ -266,6 +267,24 @@ class MainActivityTest {
             assertEquals(1, repository.writes)
             assertEquals("ACCEPTED", model.state.notificationStatus)
         }
+    }
+
+    @Test
+    fun registrationWithoutEmailIsAllowedAndDoesNotShowEmailStatus() {
+        fillForm()
+        composeRule.onNodeWithText("Correo electrónico").assertExists()
+        composeRule.onNodeWithText("Correo electrónico *").assertDoesNotExist()
+        composeRule.onNodeWithTag("email").performTextReplacement("")
+        composeRule.onNodeWithTag("save").performClick()
+        composeRule.waitUntil(5_000) { model.state.notice?.kind == NoticeKind.SAVED }
+
+        composeRule.runOnIdle {
+            assertEquals(1, repository.writes)
+            assertEquals(0, repository.emailCalls)
+            assertNull(model.state.notificationTurnId)
+            assertNull(model.state.notificationStatus)
+        }
+        composeRule.onNodeWithText("Estado del correo").assertDoesNotExist()
     }
 
     @Test
@@ -536,7 +555,7 @@ class MainActivityTest {
     fun confirmedUpdateOffersManualWhatsAppWithoutNewRegistrationOrEmail() {
         repository.lookupInProcess = InProcessTurn(
             9, "T-20261106-001", "CLIENTE DE PRUEBA", "+573000000000", "cliente@example.com",
-            "MARCA", "", 3, BigDecimal("30000"), BigDecimal("25000"), listOf(1),
+            "MARCA", "", 3, BigDecimal("30000"), BigDecimal("25000"), listOf(1), 30, 0, "version-1",
         )
         fillForm()
         composeRule.onNodeWithTag("save").performClick()
@@ -595,7 +614,13 @@ class MainActivityTest {
             return EmailNotificationResult(idTurno, notificationStatus, "NONE")
         }
 
-        override suspend fun updateInProcess(idTurno: Int, form: IngresoForm) {
+        override suspend fun updateInProcess(
+            idTurno: Int,
+            idCaja: Int,
+            revisionCaja: Long,
+            versionTurno: String,
+            form: IngresoForm,
+        ) {
             updates++
             lastForm = form
         }

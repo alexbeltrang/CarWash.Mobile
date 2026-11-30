@@ -168,7 +168,7 @@ class IngresoViewModelTest {
     fun updatingExistingEntryDoesNotAutomaticallyPrint() = runTest(dispatcher) {
         val source = FakeRepository().apply { lookupResult = PlateLookup(null, emptyList(), InProcessTurn(
             9, "T-1", "ANA", "+573000000000", "ana@example.com", "KIA", "", 3,
-            BigDecimal("20000"), BigDecimal("15000"), listOf(1))) }
+            BigDecimal("20000"), BigDecimal("15000"), listOf(1), 30, 0, "version-1")) }
         val model = model(source)
         var prints = 0
         model.configureEntryPrinting { _, _, _ -> prints++; "PENDING" }
@@ -363,7 +363,7 @@ class IngresoViewModelTest {
         val source = FakeRepository()
         source.lookupResult = PlateLookup(
             null, emptyList(),
-            InProcessTurn(9, "T-1", "ana", "3", "ana@example.com", "kia", "obs", 3, BigDecimal("20000"), BigDecimal("15000"), listOf(1)),
+            InProcessTurn(9, "T-1", "ana", "3", "ana@example.com", "kia", "obs", 3, BigDecimal("20000"), BigDecimal("15000"), listOf(1), 30, 4, "version-1"),
         )
         val model = model(source)
         runCurrent()
@@ -383,6 +383,9 @@ class IngresoViewModelTest {
         assertEquals(0, source.calls)
         assertEquals(9, source.updatedId)
         assertEquals("MAZDA", source.updatedForm?.brand)
+        assertEquals(30, source.updatedCashId)
+        assertEquals(4L, source.updatedCashRevision)
+        assertEquals("version-1", source.updatedTurnVersion)
         assertEquals(NoticeKind.UPDATED, model.state.notice?.kind)
         assertNull(model.state.editingTurnId)
         assertEquals(IngresoForm(), model.state.form)
@@ -397,7 +400,7 @@ class IngresoViewModelTest {
         val source = FakeRepository()
         source.lookupResult = PlateLookup(
             null, emptyList(),
-            InProcessTurn(9, "T-1", "ana", "3", "ana@example.com", "kia", "", 3, BigDecimal("20000"), BigDecimal("15000"), listOf(1)),
+            InProcessTurn(9, "T-1", "ana", "3", "ana@example.com", "kia", "", 3, BigDecimal("20000"), BigDecimal("15000"), listOf(1), 30, 0, "version-1"),
         )
         val model = model(source)
         runCurrent()
@@ -472,6 +475,41 @@ class IngresoViewModelTest {
         assertEquals("ACCEPTED", model.state.whatsAppStatus)
         assertEquals("ACCEPTED", model.state.notificationStatus)
         assertEquals(1, source.calls)
+    }
+
+    @Test
+    fun blankAndWhitespaceEmailCompleteRegistrationWithoutEmailNotification() = runTest(dispatcher) {
+        for (email in listOf("", "   ")) {
+            val source = FakeRepository()
+            val model = model(source)
+            runCurrent()
+            fill(model)
+            model.edit { it.copy(email = email) }
+
+            model.save()
+            runCurrent()
+
+            assertEquals(NoticeKind.SAVED, model.state.notice?.kind)
+            assertEquals(1, source.calls)
+            assertEquals(0, source.emailCalls)
+            assertNull(model.state.notificationTurnId)
+            assertNull(model.state.notificationStatus)
+        }
+    }
+
+    @Test
+    fun validEmailStillTriggersOneNotificationAfterCompleteRegistration() = runTest(dispatcher) {
+        val source = FakeRepository()
+        val model = model(source)
+        runCurrent()
+        fill(model)
+
+        model.save()
+        runCurrent()
+
+        assertEquals(1, source.calls)
+        assertEquals(1, source.emailCalls)
+        assertEquals("ACCEPTED", model.state.notificationStatus)
     }
 
     @Test
@@ -698,7 +736,7 @@ class IngresoViewModelTest {
             failUpdate = true
             lookupResult = PlateLookup(null, emptyList(), InProcessTurn(
                 9, "T-1", "ANA", "+573000000000", "ana@example.com", "KIA", "",
-                3, BigDecimal("20000"), BigDecimal("15000"), listOf(1),
+                3, BigDecimal("20000"), BigDecimal("15000"), listOf(1), 30, 0, "version-1",
             ))
         }
         val model = model(source)
@@ -712,6 +750,30 @@ class IngresoViewModelTest {
         assertNull(model.state.manualWhatsAppReceipt)
         assertEquals(0, source.calls)
         assertEquals(0, source.emailCalls)
+    }
+
+    @Test
+    fun staleUpdateKeepsEditedFormAndRequiresUserReview() = runTest(dispatcher) {
+        val source = FakeRepository().apply {
+            failUpdateConflict = true
+            lookupResult = PlateLookup(null, emptyList(), InProcessTurn(
+                9, "T-1", "ANA", "+573000000000", "ana@example.com", "KIA", "",
+                3, BigDecimal("20000"), BigDecimal("15000"), listOf(1), 30, 0, "version-1",
+            ))
+        }
+        val model = model(source)
+        runCurrent()
+        model.edit { it.copy(plate = "ABC123") }
+        model.lookup()
+        runCurrent()
+        model.edit { it.copy(customer = "EDITADO") }
+        model.save()
+        runCurrent()
+        assertEquals(NoticeKind.UPDATE_CONFLICT, model.state.notice?.kind)
+        assertEquals("EDITADO", model.state.form.customer)
+        assertEquals(9, model.state.editingTurnId)
+        assertFalse(model.state.saving)
+        assertNull(model.state.manualWhatsAppReceipt)
     }
 
     private fun model(source: FakeRepository) = IngresoViewModel(MemorySettings()) { source }
@@ -741,7 +803,11 @@ class IngresoViewModelTest {
         var lookupResult = PlateLookup(null, emptyList())
         var updatedId: Int? = null
         var updatedForm: IngresoForm? = null
+        var updatedCashId: Int? = null
+        var updatedCashRevision: Long? = null
+        var updatedTurnVersion: String? = null
         var failUpdate = false
+        var failUpdateConflict = false
         var emailCalls = 0
         var failEmail = false
         var whatsAppCalls = 0
@@ -767,10 +833,20 @@ class IngresoViewModelTest {
             return WhatsAppNotificationResult(idTurno, "ACCEPTED")
         }
 
-        override suspend fun updateInProcess(idTurno: Int, form: IngresoForm) {
+        override suspend fun updateInProcess(
+            idTurno: Int,
+            idCaja: Int,
+            revisionCaja: Long,
+            versionTurno: String,
+            form: IngresoForm,
+        ) {
+            if (failUpdateConflict) throw InProcessUpdateConflictException()
             if (failUpdate) throw IOException("Update unavailable")
             updatedId = idTurno
             updatedForm = form
+            updatedCashId = idCaja
+            updatedCashRevision = revisionCaja
+            updatedTurnVersion = versionTurno
         }
 
         override suspend fun load(): Catalog {

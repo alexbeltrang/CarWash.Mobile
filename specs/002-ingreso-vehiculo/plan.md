@@ -15,6 +15,13 @@
 - Tras autorizacion explicita, agregar perfil wifi a launchSettings de la API
   externa y reiniciar su instancia; no cambiar endpoints, reglas ni datos.
   Lecturas reales para integracion; guardados solo contra MockWebServer.
+- La edición de turnos en proceso agrega un comando API autenticado y auditado
+  en CajaDiariaService, con caja/revisión y versión del turno para concurrencia.
+  La actualización de datos, servicios y auditoría se confirma en una transacción;
+  no requiere cambios de esquema ni usa la ruta legacy bloqueada.
+- El móvil conserva el token de versión devuelto al consultar el turno y envía
+  los valores editables y servicios seleccionados al comando; errores de caja
+  cerrada o datos desactualizados conservan el formulario y no reintentan.
 
 ## Verificacion
 

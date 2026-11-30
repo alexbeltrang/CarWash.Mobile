@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                             AppDestination.INGRESO -> IngresoScreen(model, onOpenVehicles = { destination = AppDestination.VEHICULOS }, onLogout = logout)
                             AppDestination.VEHICULOS -> {
                                 val vehicles: AsignacionViewModel = viewModel(key = "vehicles:${session.userId}:${session.baseUrl}:${session.isAdmin}", factory = viewModelFactory {
-                                    initializer { AsignacionViewModel(ApiAsignacionRepository.create(session.baseUrl), session.metadata()) }
+                                    initializer { AsignacionViewModel(ApiAsignacionRepository.create(session), session) }
                                 })
                                 AsignacionScreen(vehicles, onBack = { destination = AppDestination.INGRESO }, onLogout = logout)
                             }

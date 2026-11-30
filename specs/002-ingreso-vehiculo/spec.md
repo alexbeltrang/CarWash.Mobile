@@ -2,13 +2,24 @@
 
 **Feature Branch**: Sin crear rama; directorio 002-ingreso-vehiculo.
 **Created**: 2026-10-28
-**Status**: Implementada y verificada en emulador; API con escucha LAN habilitada; celular fisico pendiente.
+**Status**: Ingreso implementado; edición de turnos en proceso validada con pruebas aisladas; API actualizada pendiente de desplegar.
 **Input**: Reproducir el ingreso de FrmIngresoVehiculo del sistema existente,
 consumiendo su API y permitiendo conexion desde la misma red Wi-Fi.
+
+**Evolución**: La especificación 013 hace opcional el correo y limita su notificación
+a los ingresos confirmados que tienen una dirección válida.
 
 **Evolucion**: La funcionalidad 003-captura-placa agrega captura/revision y respaldo
 manual sobre este formulario. No cambia guardado ni reglas; confirmar otra placa
 limpia datos del vehiculo previo antes de buscar para evitar mezclas ante fallo.
+
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: ¿Autoriza que el arreglo incluya un cambio en el API además de la app móvil para habilitar, de forma auditada y con caja abierta, la actualización de servicios y valores del turno? → A: Sí, API y móvil; añadir una operación auditada que exija caja abierta.
+- Q: ¿La actualización del turno, sus valores y sus servicios debe aplicarse como una sola operación, sin cambios parciales si algo falla? → A: Sí, todo o nada.
+- Q: Si otra persona modifica el mismo turno después de que el móvil lo cargó, ¿el API debe rechazar este guardado para evitar sobrescribir cambios más recientes? → A: Rechazar y revisar; conservar el formulario para revisar y volver a cargar el turno.
 
 ## User Scenarios & Testing
 
@@ -34,6 +45,10 @@ y guardar; comprobar los datos y confirmacion, sin escribir en la base real.
 6. **Given** turno y todos sus servicios confirmados por el servidor, **When**
   finaliza guardar, **Then** limpia el formulario y permite el siguiente ingreso
   sin mostrar advertencia de registro incompleto.
+7. **Given** los demás datos válidos y el correo vacío, **When** guarda, **Then**
+  completa el ingreso sin solicitar una notificación de email.
+8. **Given** correo válido, **When** el ingreso y todos sus servicios se confirman,
+  **Then** solicita la notificación de email a la dirección proporcionada.
 
 ### User Story 2 - Buscar por placa (Priority: P2)
 
@@ -50,7 +65,29 @@ El recepcionista recupera datos e historial del vehiculo antes de registrar.
 3. **Given** edicion mientras hay consulta pendiente, **When** llega una respuesta
    anterior, **Then** no reemplaza los datos de la placa actual.
 
-### User Story 3 - Conectar al computador por Wi-Fi (Priority: P1)
+### User Story 3 - Actualizar turno en proceso (Priority: P1)
+
+El recepcionista puede corregir los datos de un vehículo en proceso y agregar
+o quitar servicios desde el formulario móvil.
+
+**Why this priority**: Permite corregir el ingreso operativo sin repetirlo en el computador.
+**Independent Test**: Con API simulada y caja abierta, modificar datos y servicios
+de un turno en proceso; comprobar la actualización y su confirmación.
+
+**Acceptance Scenarios**:
+1. **Given** un turno en proceso encontrado por placa y caja abierta, **When**
+   modifica sus datos, servicios o valores y guarda, **Then** el API registra
+   los cambios mediante una operación auditada y el móvil confirma solo al recibir
+   el resultado completo.
+2. **Given** la caja está cerrada o la API rechaza la actualización, **When**
+   guarda, **Then** no muestra éxito y conserva los datos editados para corregir
+   la causa o reintentar explícitamente; si la operación falla, no persiste cambios
+   parciales.
+3. **Given** otra persona modificó el turno desde la consulta móvil, **When**
+   el recepcionista guarda, **Then** el API rechaza el conflicto sin aplicar cambios
+   y el móvil conserva el formulario para revisar los datos más recientes.
+
+### User Story 4 - Conectar al computador por Wi-Fi (Priority: P1)
 
 El usuario configura y comprueba la direccion del computador que presta el servicio.
 
@@ -87,8 +124,8 @@ El usuario configura y comprueba la direccion del computador que presta el servi
 - **FR-001**: Mostrar los campos del formulario original excepto numero de orden, seleccion multiple
   de servicios y acciones guardar/cancelar.
 - **FR-002**: Placa, tipo real, al menos un servicio y valores
-  numericos no negativos son obligatorios. Cliente, celular, marca y observaciones
-  son opcionales segun las etiquetas del disenador original.
+  numericos no negativos son obligatorios. Cliente, celular, correo electrónico,
+  marca y observaciones son opcionales segun las etiquetas del disenador original.
 - **FR-003**: Normalizar placa, cliente, marca y observaciones a mayusculas.
 - **FR-004**: Cargar tipos no eliminados, servicios por tipo, tarifa y base.
 - **FR-005**: Consultar y exigir caja activa antes de registrar; no abrir cajas.
@@ -106,6 +143,17 @@ El usuario configura y comprueba la direccion del computador que presta el servi
   campo al registrar, conservando el contrato existente y sin modificar la base.
 - **FR-013**: Usar la fecha operativa informada por la API para generar el turno
   y el consecutivo, sin depender de la zona horaria del dispositivo.
+- **FR-014**: Solicitar la notificación de email solo cuando se proporciona una
+  dirección válida y el registro completo del turno y sus servicios fue confirmado;
+  sin dirección, no llamar el servicio de notificación.
+- **FR-015**: Actualizar un turno en proceso y sus servicios mediante una operación
+  API dedicada y auditada que exige caja abierta; no usar la ruta legacy bloqueada.
+- **FR-016**: Confirmar una edición solo cuando el API confirma la actualización
+  completa; guardar los cambios como una sola operación, sin persistencia parcial.
+  Ante caja cerrada, rechazo o fallo, conservar el formulario y mostrar el error.
+- **FR-017**: Rechazar ediciones basadas en una versión desactualizada del turno
+  sin aplicar cambios; conservar el formulario y solicitar revisar los datos más
+  recientes antes de volver a guardar.
 
 ### Key Entities
 
@@ -113,6 +161,8 @@ El usuario configura y comprueba la direccion del computador que presta el servi
 - **Servicio por tipo**: servicio, tipo, tarifa y base de comision.
 - **Ingreso**: placa, datos opcionales del cliente, orden fija en cero, valores, caja y servicios.
 - **Historial**: fecha, placa, tipo, cliente, marca, valor pagado y servicio si existe.
+- **Turno en proceso para edición**: turno existente, su versión consultada,
+  servicios seleccionados y valores editables.
 - **Servidor**: direccion persistida para este dispositivo; sin credenciales nuevas.
 
 ## Success Criteria
@@ -127,6 +177,10 @@ El usuario configura y comprueba la direccion del computador que presta el servi
 - **SC-004**: Se muestra una sola confirmacion de ingreso completo y se limpia el
   formulario unicamente cuando finalizan todos los pasos.
 - **SC-005**: La direccion configurada se conserva al volver a abrir la aplicacion.
+- **SC-006**: El 100 % de las actualizaciones válidas con caja abierta confirma
+  los datos, servicios y valores guardados por el API.
+- **SC-007**: El 100 % de los fallos, incluidos caja cerrada y versión desactualizada,
+  conserva el formulario y no deja cambios parciales en el turno ni sus servicios.
 
 ## Assumptions
 
@@ -142,4 +196,4 @@ El usuario configura y comprueba la direccion del computador que presta el servi
   API externa: solo se agrega perfil wifi, sin cambiar endpoints ni datos.
   No se modifica el firewall ni el perfil de red sin accion manual del usuario.
 - No se enviaran ingresos ficticios a la base real para verificar el formulario.
-- No incluye modo offline, edicion de turnos, apertura de caja, pagos ni usuarios.
+- No incluye modo offline, apertura de caja, pagos ni usuarios.

@@ -7,9 +7,9 @@
 - **Riesgos a verificar primero**: (1) VERIFICADO en un teléfono Android 16: `Cipher.getInstance("RC2/CBC/PKCS7Padding")` lanza `NoSuchAlgorithmException`. Se implementó RC2-CBC en Kotlin puro (`auth/CredentialCipher.kt`, sin dependencias nuevas), validado con vectores generados en .NET 9 (clave efectiva de 56 bits). (2) La clave y el IV del cifrado quedan dentro del APK; el cifrado es ofuscación, no protección real. Se acepta por compatibilidad y se recomienda a futuro tokens con HTTPS.
 
 ## D2. Identificar al administrador
-- **Decision**: El login devuelve `PerfilId`; la app muestra la acción de asignar solo si el perfil es Administrador (`Perfiles.Nombre = "Administrador"`, id 1 en la base actual). El API vuelve a validar en el endpoint de asignación con el `idUser` enviado.
-- **Rationale**: La regla vive en el servidor, no solo en la interfaz.
-- **Limitación**: No hay tokens; quien conozca un `idUser` administrador podría llamar al endpoint. Riesgo aceptado en red local; mitigación futura: tokens.
+- **Decision**: El login devuelve la sesión autenticada. La app muestra la acción de asignar solo si el perfil es Administrador (`Perfiles.Nombre = "Administrador"`, id 1 en la base actual) y adjunta el token Bearer vigente en la solicitud; el API valida que el usuario autenticado sea administrador.
+- **Rationale**: La regla vive en el servidor, no solo en la interfaz, y las operaciones autenticadas usan la sesión emitida por `api/Auth/login`.
+- **Security invariant**: `idUsuario` en el cuerpo identifica el actor para el contrato existente, pero no sustituye el token. Un token ausente o vencido no debe producir éxito y requiere volver a iniciar sesión.
 - **Alternatives**: Validar solo en la app (rechazado: trivialmente evitable).
 
 ## D3. Asignar operario
@@ -29,4 +29,8 @@
 - **Decision**: 409 si el turno cerró o el operario ya está ocupado; la app refresca la lista. La asignación es idempotente: repetir la misma asignación devuelve 204. La app no marca éxito sin respuesta 2xx.
 
 ## D7. Consistencia con el WinForm
-- **Verificado** en `FrmGestionDetalleVehiculo.cs`: al asignar, el WinForm guarda `idOperario`, `PorcentajeComision` (de `OperarioComisiones` para el día de hoy; debe ser mayor a 0 o rechaza), `FechaHoraAsignacionOperario = ahora` y `OperadorOcupado = true`. Al finalizar pone `Estado = true`, `Pagado = true` y `OperadorOcupado = false`. "Liberar operador" solo pone `OperadorOcupado = false` y conserva `idOperario`. El endpoint nuevo replica esa convención y responde 409 si no hay comisión mayor a 0 para hoy.
+- **Verificado** en `FrmGestionDetalleVehiculo.cs` y `CajaComandosClient.cs`: al asignar, el escritorio envia `POST api/Turnos/{id}/operario` con identificador de operacion, caja activa, revision esperada e idOperario. El API deriva el actor de la sesion, valida ocupacion y comision del dia, registra auditoria y aumenta la revision de caja sin movimiento monetario. El `PUT api/Turnos/{id}/Operario` anterior esta bloqueado con `CLIENT_UPDATE_REQUIRED`; el movil debe usar el mismo comando que el escritorio.
+
+## D8. Liberar un operario mientras el vehículo espera retiro
+- **Verificado** en `CarWashApi/Services/CajaDiariaService.cs`, `OperarioAsync`: el mismo comando auditado admite `liberar=true` con `idOperario` nulo. Requiere que el turno siga en proceso, que la caja y revisión coincidan, y que exista un operario asignado; el API cambia únicamente `OperadorOcupado` a `false`, conservando `idOperario` y `PorcentajeComision`.
+- **Decision**: La app expone liberar solo a administradores y reutiliza el comando existente. El turno original continúa en proceso; el operario vuelve a la lista de disponibles. No se crea un historial nuevo ni un movimiento de dinero.

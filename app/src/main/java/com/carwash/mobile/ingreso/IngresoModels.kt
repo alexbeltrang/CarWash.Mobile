@@ -48,9 +48,17 @@ data class InProcessTurn(
     val valor: BigDecimal,
     val valorBaseComision: BigDecimal,
     val idServicios: List<Int>,
+    val idCaja: Int,
+    val revisionCaja: Long,
+    val versionTurno: String,
 )
 
 data class InProcessUpdate(
+    val idOperacion: String,
+    val confirmar: Boolean,
+    val idCaja: Int,
+    val revisionEsperada: Long,
+    val versionTurnoEsperada: String,
     val nombreCliente: String,
     val numeroCelular: String,
     val correoElectronico: String,
@@ -60,6 +68,11 @@ data class InProcessUpdate(
     val valor: BigDecimal,
     val valorBaseComision: BigDecimal,
     val idServicios: List<Int>,
+)
+
+data class CajaOperationResult(
+    val idOperacion: String?,
+    val httpStatus: Int,
 )
 
 data class PlateLookup(
@@ -154,7 +167,7 @@ fun parseAmount(text: String): BigDecimal? = text.trim()
 
 fun IngresoForm.errors(): Set<FormError> = buildSet {
     if (plate.isBlank()) add(FormError.PLATE)
-    if (!email.trim().matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))) add(FormError.EMAIL)
+    if (email.isNotBlank() && !email.trim().matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))) add(FormError.EMAIL)
     if (typeId == null || typeId <= 0) add(FormError.TYPE)
     if (serviceIds.isEmpty()) add(FormError.SERVICES)
     if (parseAmount(value) == null) add(FormError.VALUE)

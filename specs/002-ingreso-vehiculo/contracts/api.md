@@ -1,7 +1,8 @@
 # Contrato API verificado - 2026-10-28
 
 Fuente: OpenAPI del servidor en puerto 5197 y controladores de CarWashApi.
-No se modifican endpoints ni autenticacion.
+La edición de turnos en proceso usa autenticación existente y una operación
+auditada de caja; no cambia el flujo de ingreso nuevo.
 
 La captura de 003-captura-placa no agrega endpoints ni envia fotografias:
 solo una placa revisada alimenta las lecturas por placa aqui descritas.
@@ -20,6 +21,9 @@ Confirmar una lectura no inicia la secuencia de escrituras.
   El formulario autenticado usa solo el servidor emisor, sin alternos ni redirects.
 - GET `/api/Turnos/BuscarPorPlaca?placa=...`: ultimo vehiculo
   {idTipoVehiculo, nombreCliente, numeroCelular, marca, ...}; 404 si no existe.
+- GET `/api/Turnos/EnProcesoPorPlaca?placa=...`: turno abierto y servicios activos,
+  incluidos `idCaja`, `revisionCaja` y `versionTurno`. Esta versión opaca representa
+  los datos editables y los servicios al momento de la consulta.
 - GET `/api/Turnos/HistorialPorPlaca?placa=...`: lista {idTurno,
   fechaHoraIngreso, nombreCliente, placa, tipoVehiculo, valorPagado, marca}.
   404 equivale a historial vacio. Este servidor no entrega servicio; mostrarlo
@@ -39,7 +43,7 @@ Confirmar una lectura no inicia la secuencia de escrituras.
 4. Con fila: PUT `/api/TurnosDiarios/ActualizarTurnoDiario/{id}` con id, fecha
    del dia y consecutivo+1; devuelve 204.
 5. POST `/api/Turnos/RegistrarTurno` con numeroTurno T-yyyyMMdd-NNN,
-   nombreCliente, numeroCelular, placa, fechaHoraIngreso local ISO, marca,
+   nombreCliente, numeroCelular, correoElectronico opcional, placa, fechaHoraIngreso local ISO, marca,
    numeroOrden, valor, valorBaseComision, observaciones, idTipoVehiculo,
    idCajaDiaria, pagado=false, estado=false y operadorOcupado=false.
    Devuelve 201 y objeto {idTurno, numeroTurno, ...}.
@@ -51,6 +55,33 @@ Confirmar una lectura no inicia la secuencia de escrituras.
 
 Importes JSON numericos decimales, no cadenas con formato monetario.
 El registro solo es completo despues de todos los pasos.
+
+## Notificación de email
+
+- POST `/api/Turnos/{idTurno}/notificacion-email` usa el correo guardado en el turno.
+- El cliente móvil solo invoca esta ruta después de confirmar turno y servicios, y
+  solo si se proporcionó un correo válido. Si el campo está vacío, no solicita
+  el endpoint ni presenta un estado de envío.
+- GET de estado y POST de reintento conservan su comportamiento actual para los
+  ingresos que sí tienen correo.
+
+## Actualización de turno en proceso
+
+- POST `/api/Turnos/{idTurno}/actualizacion-en-proceso` requiere Bearer y recibe
+  `idOperacion`, `confirmar`, `idCaja`, `revisionEsperada`, `versionTurnoEsperada`,
+  los campos editables del formulario, `idTipoVehiculo`, `valor`,
+  `valorBaseComision` e `idServicios`.
+- El cliente envía `idCaja`, `revisionCaja` y `versionTurno` obtenidos al cargar
+  el turno; los IDs de servicio se envían ordenados y sin duplicados.
+- Respuesta 200: `CajaResultadoOperacion`. El servidor persiste turno, servicios,
+  cancelaciones de servicios retirados y auditoría en una sola transacción.
+- La caja debe seguir abierta y en la revisión enviada. Una versión del turno
+  desactualizada se rechaza sin cambios parciales; el cliente conserva el formulario
+  y requiere revisar el turno antes de volver a guardar.
+- Conflictos: `CAJA_CERRADA`, `STALE_SUMMARY`, `STALE_TURN`, `PAYMENT_EXISTS` o
+  `SERVICE_NOT_AVAILABLE`. No reintentar automáticamente.
+- No llamar al legacy PUT `/api/Turnos/{idTurno}/EnProceso`: está bloqueado y
+  responde `409 CLIENT_UPDATE_REQUIRED`.
 
 ## Correccion de identidad de servicios - 2026-10-28
 
@@ -80,16 +111,17 @@ solo de error/incompleto cuando hay fallo real; no esconder errores del servidor
 
 ## Riesgos heredados y seguridad
 
-- No hay transaccion ni idempotencia entre solicitudes; pueden quedar
-  consecutivos consumidos, turnos parciales o duplicados por clientes concurrentes.
-- No reintentar escrituras automaticamente, ni borrar datos como compensacion.
+- El registro nuevo (escrituras existentes 1-6) no tiene transacción ni
+  idempotencia entre solicitudes; pueden quedar consecutivos consumidos, turnos
+  parciales o duplicados por clientes concurrentes.
+- No reintentar automáticamente el registro nuevo ni borrar datos como compensación.
   Ante fallo posterior a inicio de escritura, bloquear envio hasta revision por
   el usuario y limpieza explicita; guardar marcador local para reinicio del proceso.
 - No seguir redirecciones HTTP: el servidor debe responder directamente en la URL configurada.
 - Guardados de pruebas solo en servidor simulado. No escribir en base real.
-- HTTP local no cifra datos personales. Usar solo red privada confiable;
-  HTTPS y una operacion atomica en servidor son recomendaciones, no requisitos
-  implementados ni garantias que tenga la API actual.
+- HTTP local no cifra datos personales. Usar solo red privada confiable.
+  La actualización auditada de turnos en proceso es atómica e idempotente por
+  `idOperacion`; el registro nuevo conserva las limitaciones heredadas.
 
 ## Red
 

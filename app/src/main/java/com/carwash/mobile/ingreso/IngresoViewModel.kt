@@ -43,7 +43,7 @@ class AndroidServerSettings(context: Context, private val defaultUrl: String) : 
         set(value) { preferences.edit().putString("whatsAppCountryCode", value).apply() }
 }
 
-enum class NoticeKind { CONNECTION_FAILED, SESSION_REQUIRED, INVALID_SERVER, LOOKUP_FAILED, NOT_FOUND, CLOSED_CASH, INVALID_FORM, SAVED, SAVE_FAILED, REVIEW_REQUIRED, IN_PROCESS, UPDATED }
+enum class NoticeKind { CONNECTION_FAILED, SESSION_REQUIRED, INVALID_SERVER, LOOKUP_FAILED, NOT_FOUND, CLOSED_CASH, INVALID_FORM, SAVED, SAVE_FAILED, REVIEW_REQUIRED, UPDATE_CONFLICT, IN_PROCESS, UPDATED }
 data class Notice(
     val kind: NoticeKind,
     val detail: String = "",
@@ -81,6 +81,9 @@ data class IngresoState(
     val manualWhatsAppAutoOpen: Boolean = false,
     val pickupReceiptUnavailable: Boolean = false,
     val editingTurnId: Int? = null,
+    val editingCashId: Int? = null,
+    val editingCashRevision: Long? = null,
+    val editingTurnVersion: String? = null,
     val entryPrintTurnId: Int? = null,
     val entryPrintStatus: String? = null,
 )
@@ -200,6 +203,9 @@ class IngresoViewModel(
             searched = if (plateChanged) false else state.searched,
             history = if (plateChanged) emptyList() else state.history,
             editingTurnId = if (plateChanged) null else state.editingTurnId,
+            editingCashId = if (plateChanged) null else state.editingCashId,
+            editingCashRevision = if (plateChanged) null else state.editingCashRevision,
+            editingTurnVersion = if (plateChanged) null else state.editingTurnVersion,
             errors = if (state.errors.isEmpty()) emptySet() else updated.errors(),
             notice = null,
         )
@@ -271,6 +277,9 @@ class IngresoViewModel(
                     form = form, searching = false, searched = true,
                     history = result.history, errors = emptySet(),
                     editingTurnId = inProcess?.idTurno,
+                    editingCashId = inProcess?.idCaja,
+                    editingCashRevision = inProcess?.revisionCaja,
+                    editingTurnVersion = inProcess?.versionTurno,
                     notice = when {
                         inProcess != null -> Notice(NoticeKind.IN_PROCESS, inProcess.numeroTurno.orEmpty())
                         vehicle == null -> Notice(NoticeKind.NOT_FOUND)
@@ -303,18 +312,27 @@ class IngresoViewModel(
         }
         val source = repository ?: return
         val form = state.form
+        val hasEmail = form.email.isNotBlank()
         val whatsAppMode = state.whatsAppMode
         val selectedServices = state.catalog.services.filter { it.idServicio in form.serviceIds && it.idTipoVehiculo == form.typeId }
         val editingId = state.editingTurnId
         if (editingId != null) {
+            val cashId = state.editingCashId
+            val cashRevision = state.editingCashRevision
+            val turnVersion = state.editingTurnVersion
+            if (cashId == null || cashId <= 0 || cashRevision == null || turnVersion.isNullOrBlank()) {
+                state = state.copy(notice = Notice(NoticeKind.UPDATE_CONFLICT))
+                return
+            }
             state = state.copy(saving = true, errors = emptySet(), notice = null, manualWhatsAppReceipt = null, manualWhatsAppAutoOpen = false, pickupReceiptUnavailable = false)
             viewModelScope.launch {
                 try {
-                    source.updateInProcess(editingId, form)
+                    source.updateInProcess(editingId, cashId, cashRevision, turnVersion, form)
                     val receipt = if (whatsAppMode == WhatsAppMode.MANUAL) prepareManualReceipt(form, selectedServices, editingId) else null
                     state = state.copy(
                         form = IngresoForm(), history = emptyList(), searched = false,
-                        saving = false, editingTurnId = null,
+                        saving = false, editingTurnId = null, editingCashId = null,
+                        editingCashRevision = null, editingTurnVersion = null,
                         manualWhatsAppReceipt = receipt,
                         manualWhatsAppAutoOpen = receipt != null,
                         notice = Notice(NoticeKind.UPDATED, form.plate.trim().uppercase(Locale.ROOT)),
@@ -323,6 +341,10 @@ class IngresoViewModel(
                     throw cancelled
                 } catch (_: IngresoSessionRequiredException) {
                     state = state.copy(connected = false, saving = false, notice = Notice(NoticeKind.SESSION_REQUIRED))
+                } catch (_: CashClosedException) {
+                    state = state.copy(saving = false, notice = Notice(NoticeKind.CLOSED_CASH))
+                } catch (_: InProcessUpdateConflictException) {
+                    state = state.copy(saving = false, notice = Notice(NoticeKind.UPDATE_CONFLICT))
                 } catch (_: Exception) {
                     state = state.copy(saving = false, notice = Notice(NoticeKind.SAVE_FAILED))
                 }
@@ -365,30 +387,32 @@ class IngresoViewModel(
                 state = state.copy(
                     form = IngresoForm(), history = emptyList(), searched = false,
                     saving = false, reviewRequired = false, pendingNumber = "",
-                    notificationTurnId = saved.idTurno,
-                    notificationStatus = saved.notificationStatus,
+                    notificationTurnId = saved.idTurno.takeIf { hasEmail },
+                    notificationStatus = saved.notificationStatus.takeIf { hasEmail },
                     whatsAppTurnId = saved.idTurno.takeIf { whatsAppMode == WhatsAppMode.AUTOMATIC },
                     whatsAppStatus = "PENDING".takeIf { whatsAppMode == WhatsAppMode.AUTOMATIC },
                     manualWhatsAppReceipt = receipt,
                     manualWhatsAppAutoOpen = receipt != null,
                     notice = Notice(
                         NoticeKind.SAVED,
-                        listOf(saved.numeroTurno.orEmpty(), saved.notificationStatus?.let { "Correo: $it" })
+                        listOf(saved.numeroTurno.orEmpty(), saved.notificationStatus?.takeIf { hasEmail }?.let { "Correo: $it" })
                             .filterNot { it.isNullOrBlank() }
                             .joinToString(" - "),
                     ),
                 )
                 if (whatsAppMode == WhatsAppMode.AUTOMATIC) sendWhatsApp(source, saved.idTurno)
-                viewModelScope.launch {
-                    val status = try {
-                        source.notifyEmail(saved.idTurno)?.takeIf { it.idTurno == saved.idTurno }?.estado ?: "UNKNOWN"
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        "UNKNOWN"
-                    }
-                    if (state.notificationTurnId == saved.idTurno && repository === source) {
-                        state = state.copy(notificationStatus = status)
+                if (hasEmail) {
+                    viewModelScope.launch {
+                        val status = try {
+                            source.notifyEmail(saved.idTurno)?.takeIf { it.idTurno == saved.idTurno }?.estado ?: "UNKNOWN"
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            "UNKNOWN"
+                        }
+                        if (state.notificationTurnId == saved.idTurno && repository === source) {
+                            state = state.copy(notificationStatus = status)
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -541,6 +565,7 @@ class IngresoViewModel(
             errors = emptySet(), notice = null, reviewRequired = false, pendingNumber = "",
             pickupReceiptUnavailable = false,
             notificationTurnId = null, notificationStatus = null, editingTurnId = null,
+            editingCashId = null, editingCashRevision = null, editingTurnVersion = null,
             whatsAppTurnId = null, whatsAppStatus = null, whatsAppCanRetry = false, whatsAppSending = false,
             manualWhatsAppReceipt = null,
             manualWhatsAppAutoOpen = false,

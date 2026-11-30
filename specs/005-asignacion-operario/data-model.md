@@ -11,7 +11,10 @@ Sin tablas ni columnas nuevas: se usan las existentes del API.
 | `FechaHoraAsignacionOperario` (nullable) | Fecha y hora de la asignación |
 | `OperadorOcupado` (nullable) | `true` mientras el operario atiende este turno |
 
-Transiciones: sin operario → asignado (asignar) → asignado a otro (reasignar). Un turno cerrado no cambia.
+Transiciones: sin operario → asignado (asignar) → asignado a otro (reasignar)
+→ liberado (`OperadorOcupado = false`, conservando `idOperario` y comisión).
+Un turno liberado sigue en proceso y el operario vuelve a estar disponible; un
+turno cerrado no cambia.
 
 ## Operario (`Operarios`)
 `idOperario`, `Nombres`, `Apellidos`, `isDelete`. Disponible = activo y sin turno con `OperadorOcupado = true`.
@@ -25,3 +28,6 @@ Existentes. `PerfilId` determina si es Administrador.
 ## Reglas de validación
 - Asignar: turno en proceso; operario activo y libre (o ya asignado a ese mismo turno); usuario administrador activo.
 - Reasignar: igual; el operario anterior queda libre.
+- Liberar: turno en proceso con operario y nómina aún no pagada; la caja debe
+  estar abierta. La operación conserva la atribución y la comisión del turno,
+  solo cambia `OperadorOcupado` a `false` y no registra dinero.

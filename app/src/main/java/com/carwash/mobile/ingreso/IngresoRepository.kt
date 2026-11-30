@@ -1,11 +1,14 @@
 package com.carwash.mobile.ingreso
 
 import com.carwash.mobile.auth.Session
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import okhttp3.OkHttpClient
 import retrofit2.Response
+import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -42,8 +45,11 @@ interface CarWashApi {
     @GET("api/Turnos/EnProcesoPorPlaca")
     suspend fun inProcess(@Query("placa") plate: String): Response<InProcessTurn>
 
-    @PUT("api/Turnos/{idTurno}/EnProceso")
-    suspend fun updateInProcess(@Path("idTurno") idTurno: Int, @Body update: InProcessUpdate): Response<Unit>
+    @POST("api/Turnos/{idTurno}/actualizacion-en-proceso")
+    suspend fun updateInProcess(
+        @Path("idTurno") idTurno: Int,
+        @Body update: InProcessUpdate,
+    ): Response<CajaOperationResult>
 
     @GET("api/TurnosDiarios/ByFecha")
     suspend fun daily(@Query("fecha") date: String? = null): Response<List<DailyTurn>>
@@ -80,7 +86,13 @@ interface IngresoRepository {
     suspend fun load(): Catalog
     suspend fun lookup(plate: String): PlateLookup
     suspend fun register(form: IngresoForm, beforeWrite: (String) -> Unit): SavedTurn
-    suspend fun updateInProcess(idTurno: Int, form: IngresoForm) {
+    suspend fun updateInProcess(
+        idTurno: Int,
+        idCaja: Int,
+        revisionCaja: Long,
+        versionTurno: String,
+        form: IngresoForm,
+    ) {
         throw UnsupportedOperationException()
     }
     suspend fun notifyEmail(idTurno: Int): EmailNotificationResult? = null
@@ -91,6 +103,7 @@ interface IngresoRepository {
 
 class CashClosedException : IOException()
 class IngresoSessionRequiredException : IOException()
+class InProcessUpdateConflictException : IOException()
 enum class RegistrationStage { DAILY, TURN, SERVICES }
 class RegistrationException(
     val uncertain: Boolean,
@@ -115,10 +128,21 @@ class ApiIngresoRepository(
         inProcess = api.inProcess(plate).optional(),
     )
 
-    override suspend fun updateInProcess(idTurno: Int, form: IngresoForm) {
-        api.updateInProcess(
+    override suspend fun updateInProcess(
+        idTurno: Int,
+        idCaja: Int,
+        revisionCaja: Long,
+        versionTurno: String,
+        form: IngresoForm,
+    ) {
+        val response = api.updateInProcess(
             idTurno,
             InProcessUpdate(
+                idOperacion = java.util.UUID.randomUUID().toString(),
+                confirmar = true,
+                idCaja = idCaja,
+                revisionEsperada = revisionCaja,
+                versionTurnoEsperada = versionTurno,
                 nombreCliente = form.customer.trim().uppercase(Locale.ROOT),
                 numeroCelular = form.phone.trim(),
                 correoElectronico = form.email.trim(),
@@ -127,9 +151,14 @@ class ApiIngresoRepository(
                 idTipoVehiculo = requireNotNull(form.typeId),
                 valor = requireNotNull(parseAmount(form.value)),
                 valorBaseComision = requireNotNull(parseAmount(form.baseValue)),
-                idServicios = form.serviceIds.toList(),
+                idServicios = form.serviceIds.sorted(),
             ),
-        ).requireSuccess()
+        )
+        response.requireUpdateSuccess()
+        val result = response.body()
+        if (result?.idOperacion.isNullOrBlank() || result?.httpStatus != response.code()) {
+            throw IOException("El API devolvió una confirmación de actualización inválida.")
+        }
     }
 
     override suspend fun retryEmail(idTurno: Int): EmailNotificationResult? =
@@ -288,6 +317,25 @@ private fun <Value> Response<Value>.optional(): Value? = when {
 
 private fun Response<*>.requireSuccess() {
     if (!isSuccessful) throw retrofit2.HttpException(this)
+}
+
+private fun Response<*>.requireUpdateSuccess() {
+    if (isSuccessful) return
+    val failure = HttpException(this)
+    val errorCode = errorBody()?.string()?.let { body ->
+        try {
+            JsonParser.parseString(body).takeIf { it.isJsonObject }
+                ?.asJsonObject?.get("code")?.takeIf { it.isJsonPrimitive }
+                ?.asString
+        } catch (_: JsonParseException) {
+            null
+        }
+    }
+    when (errorCode) {
+        "CAJA_CERRADA" -> throw CashClosedException()
+        "STALE_TURN", "STALE_SUMMARY" -> throw InProcessUpdateConflictException()
+        else -> throw failure
+    }
 }
 
 private fun <Value> Response<Value>.requireBody(): Response<Value> {

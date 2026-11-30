@@ -147,7 +147,7 @@ class ReporteVentasScreenTest {
         }
         rule.onNodeWithText("Vehículos").performClick()
         rule.onNodeWithText("vehicles-fixture").assertExists()
-        rule.onNodeWithText("Retiro").performClick()
+        rule.onNodeWithText("Reimprimir").performClick()
         rule.onNodeWithText("pickup-fixture").assertExists()
         rule.onNodeWithText("Ventas").performClick()
         rule.onNodeWithText("Consultar").performClick()
@@ -160,7 +160,7 @@ class ReporteVentasScreenTest {
         rule.setContent { CarWashTheme { AppNavigation(false, AppDestination.INGRESO, {}) { Text("form-fixture") } } }
         rule.onNodeWithText("Ingreso").assertExists()
         rule.onNodeWithText("Vehículos").assertExists()
-        rule.onNodeWithText("Retiro").assertExists()
+        rule.onNodeWithText("Reimprimir").assertExists()
         rule.onNodeWithText("Ventas").assertDoesNotExist()
     }
 
@@ -349,18 +349,19 @@ class ReporteVentasScreenTest {
         rule.onNodeWithContentDescription("Seleccionar fecha final").assertIsDisplayed()
     }
 
-    @Test fun sessionPreferencesKeepOnlyMetadataAndRemoveStaleSensitiveKeys() {
+    @Test fun sessionPreferencesEncryptSessionAndRemoveStaleSensitiveKeys() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val preferences = context.getSharedPreferences("carwash_session", Context.MODE_PRIVATE)
         preferences.edit().putString("accessToken", "old-fixture-token").putString("password", "old-fixture-password")
             .putString("sales", "old-fixture-results").commit()
         val store = AndroidSessionStore(context)
+        val session = Session(1, "Admin", true, "http://fixture/", "A".repeat(43), serverDate = "2026-11-03")
         try {
-            store.save(Session(1, "Admin", true, "http://fixture/", "A".repeat(43), serverDate = "2026-11-03"))
-            assertEquals(setOf("userId", "displayName", "isAdmin", "baseUrl"), preferences.all.keys)
-            assertEquals(null, store.load()!!.accessToken)
-            assertEquals(null, store.load()!!.serverDate)
-            assertFalse(preferences.all.values.any { it == "A".repeat(43) })
+            store.save(session)
+            assertEquals(setOf("encryptedSession"), preferences.all.keys)
+            assertEquals(session, store.load())
+            assertFalse(preferences.all.values.any { it == session.accessToken })
+            assertFalse(preferences.all.values.any { it == "old-fixture-password" || it == "old-fixture-results" })
         } finally { store.save(null) }
         assertTrue(preferences.all.isEmpty())
     }
