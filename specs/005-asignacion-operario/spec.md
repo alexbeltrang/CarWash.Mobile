@@ -112,7 +112,7 @@ sigue en proceso con su atribución original.
 - **FR-001**: La app MUST listar los turnos en proceso con placa, hora de ingreso y operario asignado o "sin asignar".
 - **FR-002**: La app MUST listar los operarios activos disponibles (sin vehiculo en curso) para asignar.
 - **FR-003**: El administrador MUST poder asignar un operario disponible a un turno en proceso sin operario.
-- **FR-004**: El sistema MUST registrar la fecha y hora de la asignacion junto con el operario y, igual que el WinForm, rechazar la asignacion si el operario no tiene comision mayor a 0 configurada para el dia de hoy.
+- **FR-004**: El sistema MUST registrar la fecha y hora de la asignacion junto con el operario y rechazar la asignacion si no existe exactamente una comision mayor a 0 vigente hoy para ese dia de semana. FechaInicio y FechaFin son inclusivas; nulos no limitan el periodo.
 - **FR-005**: La asignacion MUST ser visible de inmediato en la aplicacion de escritorio, porque ambas comparten los mismos datos.
 - **FR-006**: La app MUST rechazar la asignacion de un turno ya cerrado o de un operario ocupado, e informar el motivo.
 - **FR-007**: La app MUST pedir inicio de sesion con el usuario y perfil que ya existen en el sistema; solo el perfil Administrador MUST poder asignar o reasignar. Otros perfiles (por ejemplo recepcionista) conservan el ingreso y la consulta y no ven la accion de asignar.

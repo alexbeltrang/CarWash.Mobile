@@ -65,7 +65,7 @@ conservado y la revisión incrementada.
 
 El `PUT api/Turnos/{id}/Operario` anterior está retirado y devuelve `409 CLIENT_UPDATE_REQUIRED`; el cliente móvil no debe llamarlo.
 
-Efecto al asignar o reasignar: guarda `idOperario`, `FechaHoraAsignacionOperario`, `PorcentajeComision` del día y `OperadorOcupado = true`, libera al operario anterior, e incrementa revision/auditoria de la caja en una transaccion. Efecto al liberar: solo establece `OperadorOcupado = false`; conserva `idOperario` y `PorcentajeComision`. Ninguna de las dos operaciones crea pagos ni movimientos de caja.
+Efecto al asignar o reasignar: guarda `idOperario`, `FechaHoraAsignacionOperario`, `PorcentajeComision` de la unica regla vigente para el dia de semana y fecha local actual, y `OperadorOcupado = true`, libera al operario anterior, e incrementa revision/auditoria de la caja en una transaccion. FechaInicio/FechaFin son inclusivas y nulas no limitan; cero o mas de una regla aplicable causa `409 INVALID_SOURCE_DATA`. Efecto al liberar: solo establece `OperadorOcupado = false`; conserva `idOperario` y `PorcentajeComision`. Ninguna de las dos operaciones crea pagos ni movimientos de caja.
 
 ## Errores en la app
 Fallo de red despues de enviar el comando: no afirmar exito; permitir reintento con el mismo UUID y contenido. 404 de caja activa: indicar que se requiere una caja abierta. 409 `INVALID_SOURCE_DATA`: informar comision invalida; otros 409: conflicto de asignacion o revision, sin atribuirlos automaticamente a la comision. 401: solicitar acceso nuevamente; 403: informar que se requiere perfil Administrador. `CLIENT_UPDATE_REQUIRED`: indicar que se debe actualizar el API.

@@ -27,6 +27,7 @@ Existentes. `PerfilId` determina si es Administrador.
 
 ## Reglas de validación
 - Asignar: turno en proceso; operario activo y libre (o ya asignado a ese mismo turno); usuario administrador activo.
+- La comision de asignacion debe corresponder al dia de semana y estar vigente en la fecha local actual; los extremos de vigencia son inclusivos y nulos no limitan.
 - Reasignar: igual; el operario anterior queda libre.
 - Liberar: turno en proceso con operario y nómina aún no pagada; la caja debe
   estar abierta. La operación conserva la atribución y la comisión del turno,

@@ -1,0 +1,31 @@
+# Tareas: Administracion de operarios y comisiones
+
+- [X] T017 Configurar desde nomina si aplica el porcentaje fijo por inasistencia y persistir ambos parametros en `ConfiguracionNomina`.
+- [X] T018 Liquidar turnos pendientes con el snapshot de `PorcentajeComision`, reparar tasas heredadas por el dia del servicio y bloquear tasas no resolubles.
+- [X] T019 Aplicar inasistencias no autorizadas por semana lunes-domingo y marcar pagados solo los IDs incluidos en la liquidacion dentro de una transaccion.
+- [X] T020 Agregar pruebas API y validar API/escritorio; registrar evidencia real en `quickstart.md`.
+- [X] T021 Guardar automáticamente la configuración de inasistencia modificada al iniciar el cálculo de nómina.
+- [X] T022 Normalizar fechas SQLite almacenadas como texto ISO o ticks al consultar turnos, asistencias, festivos y vales.
+- [X] T023 Evitar acceder a la columna `IdTurnos` cuando el `DataGridView` no la genera por ser una lista interna.
+- [X] T024 Cargar operarios activos en el formulario de vales aunque no haya caja abierta e informar que guardar requiere jornada abierta.
+- [X] T025 Mostrar el aviso de caja no abierta también al pulsar Guardar, manteniendo bloqueada la confirmación del vale.
+- [X] T026 Mostrar en la tabla de nómina el porcentaje efectivo ponderado realmente aplicado por operario y documentar los casos de asistencia que activan el porcentaje fijo.
+- [X] T027 Ajustar las columnas de la tabla al contenido y aplicar la tasa fija si falta el registro de asistencia de cualquiera de los siete días de la semana o hay una falta injustificada.
+- [X] T028 Bloquear el registro de asistencia sin operario seleccionado en el formulario y rechazar IDs no positivos en la API.
+
+- [X] T001 Confirmar reglas de cobertura semanal e inactivacion logica.
+- [X] T002 Agregar endpoints administrativos autenticados y validacion atomica para operarios y comisiones en `../CarWashApi`.
+- [X] T003 Agregar pruebas API para creacion/edicion, comisiones de los siete dias, inactivacion y acceso no administrador.
+- [X] T004 Aplicar la comision semanal por dia de semana a la asignacion y a nomina, conservando reglas de festivos y faltas.
+- [X] T005 Agregar DTOs y cliente autenticado para la administracion desde `../CarWash`.
+- [X] T006 Crear el formulario de operarios con datos personales, siete dias de comision y estado activo; conectarlo al menu Sistema solo para administradores.
+- [X] T007 Compilar el escritorio y ejecutar las pruebas API enfocadas; registrar bloqueos y resultados reales en `quickstart.md`.
+- [X] T008 Cargar y mostrar comisiones del catálogo administrativo y no ocultar respuestas antiguas que las omiten.
+- [X] T009 Actualizar la especificacion y contrato para definir una comision por dia de semana, sin vigencia por fecha.
+- [X] T010 Eliminar FechaInicio y FechaFin de los modelos, DTOs, formularios, asignacion y liquidacion en API y escritorio.
+- [X] T011 Migrar las tablas existentes, conservar la regla con mayor IdOperarioComision por operario/dia y crear unicidad por dia.
+- [X] T012 Validar la nueva regla semanal con pruebas API y compilaciones de API y escritorio; registrar resultados en quickstart.md.
+- [X] T013 Tratar valores vacios heredados como nulos al leer campos nullable de fecha y agregar una prueba de regresion para el catalogo.
+- [X] T014 Ordenar el catalogo con operarios activos primero e inactivos despues, alfabeticamente por apellido y nombres; agregar prueba API.
+- [X] T015 Ajustar el pie del formulario para que Guardar no quede recortado y normalizar nombres/apellidos a mayusculas y correo a minusculas al guardar, con prueba API.
+- [X] T016 Permitir completar desde el formulario las comisiones semanales faltantes de operarios existentes, incluyendo operarios sin reglas, y probar el PUT de reparacion.
