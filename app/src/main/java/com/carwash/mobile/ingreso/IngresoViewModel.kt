@@ -79,6 +79,7 @@ data class IngresoState(
     val whatsAppCountryCode: String = "+57",
     val manualWhatsAppReceipt: ManualWhatsAppReceipt? = null,
     val manualWhatsAppAutoOpen: Boolean = false,
+    val manualWhatsAppUnavailable: Boolean = false,
     val pickupReceiptUnavailable: Boolean = false,
     val editingTurnId: Int? = null,
     val editingCashId: Int? = null,
@@ -141,6 +142,7 @@ class IngresoViewModel(
             searched = if (changed) false else state.searched,
             manualWhatsAppReceipt = if (changed) null else state.manualWhatsAppReceipt,
             manualWhatsAppAutoOpen = if (changed) false else state.manualWhatsAppAutoOpen,
+            manualWhatsAppUnavailable = false,
             notice = if (state.reviewRequired) state.notice else null,
         )
         val primary = repositoryFactory(url)
@@ -324,11 +326,11 @@ class IngresoViewModel(
                 state = state.copy(notice = Notice(NoticeKind.UPDATE_CONFLICT))
                 return
             }
-            state = state.copy(saving = true, errors = emptySet(), notice = null, manualWhatsAppReceipt = null, manualWhatsAppAutoOpen = false, pickupReceiptUnavailable = false)
+            state = state.copy(saving = true, errors = emptySet(), notice = null, manualWhatsAppReceipt = null, manualWhatsAppAutoOpen = false, manualWhatsAppUnavailable = false, pickupReceiptUnavailable = false)
             viewModelScope.launch {
                 try {
                     source.updateInProcess(editingId, cashId, cashRevision, turnVersion, form)
-                    val receipt = if (whatsAppMode == WhatsAppMode.MANUAL) prepareManualReceipt(form, selectedServices, editingId) else null
+                    val receipt = if (whatsAppMode == WhatsAppMode.MANUAL) prepareManualReceipt(source, form, selectedServices, editingId) else null
                     state = state.copy(
                         form = IngresoForm(), history = emptyList(), searched = false,
                         saving = false, editingTurnId = null, editingCashId = null,
@@ -359,6 +361,7 @@ class IngresoViewModel(
             notificationStatus = null,
             entryPrintTurnId = null, entryPrintStatus = null,
             pickupReceiptUnavailable = false,
+            manualWhatsAppUnavailable = false,
             whatsAppTurnId = null, whatsAppStatus = null,
             whatsAppCanRetry = false, whatsAppSending = false,
             manualWhatsAppReceipt = null,
@@ -383,7 +386,7 @@ class IngresoViewModel(
                             state = state.copy(entryPrintStatus = status)
                     }
                 }
-                val receipt = if (whatsAppMode == WhatsAppMode.MANUAL) prepareManualReceipt(form, selectedServices, saved.idTurno) else null
+                val receipt = if (whatsAppMode == WhatsAppMode.MANUAL) prepareManualReceipt(source, form, selectedServices, saved.idTurno) else null
                 state = state.copy(
                     form = IngresoForm(), history = emptyList(), searched = false,
                     saving = false, reviewRequired = false, pendingNumber = "",
@@ -444,7 +447,24 @@ class IngresoViewModel(
         }
     }
 
-    private suspend fun prepareManualReceipt(form: IngresoForm, services: List<VehicleService>, idTurno: Int): ManualWhatsAppReceipt? {
+    private suspend fun prepareManualReceipt(
+        source: IngresoRepository,
+        form: IngresoForm,
+        services: List<VehicleService>,
+        idTurno: Int,
+    ): ManualWhatsAppReceipt? {
+        val template = try {
+            source.manualTemplate()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            state = state.copy(manualWhatsAppUnavailable = true)
+            return null
+        }
+        if (template == null || !template.activa || template.tipo != "INGRESO" || template.contenido.isBlank()) {
+            state = state.copy(manualWhatsAppUnavailable = true)
+            return null
+        }
         val provider = pickupCodeProvider
         val code = if (provider == null) "" else try {
             val url = if (state.usingBackup) state.backupUrl else state.serverUrl
@@ -457,7 +477,7 @@ class IngresoViewModel(
         val company = try { companyProvider?.invoke(if (state.usingBackup) state.backupUrl else state.serverUrl) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
-        return manualReceipt(form, services).copy(pickupCode = code, empresa = company)
+        return manualReceipt(form, services).copy(pickupCode = code, empresa = company, template = template.contenido)
     }
 
     private fun manualReceipt(form: IngresoForm, services: List<VehicleService>) = ManualWhatsAppReceipt(
@@ -490,7 +510,11 @@ class IngresoViewModel(
     }
 
     fun clearManualWhatsApp() {
-        state = state.copy(manualWhatsAppReceipt = null, manualWhatsAppAutoOpen = false)
+        state = state.copy(
+            manualWhatsAppReceipt = null,
+            manualWhatsAppAutoOpen = false,
+            manualWhatsAppUnavailable = false,
+        )
     }
 
     private fun sendWhatsApp(source: IngresoRepository, idTurno: Int, retry: Boolean = false) {

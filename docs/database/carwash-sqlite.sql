@@ -179,7 +179,8 @@ CREATE TABLE IF NOT EXISTS "LiquidacionOperario" (
     "Comision" FLOAT,
     "Vales" FLOAT,
     "TotalPagado" FLOAT,
-    "FechaLiquidacion" BIGINT
+    "FechaLiquidacion" BIGINT,
+    "DetalleJson" TEXT
 );
 CREATE TABLE IF NOT EXISTS "Modulos" (
     "ModuloId" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

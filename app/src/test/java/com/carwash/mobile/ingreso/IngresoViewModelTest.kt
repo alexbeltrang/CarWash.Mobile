@@ -595,6 +595,8 @@ class IngresoViewModelTest {
         assertEquals("KIA", receipt.brand)
         assertEquals(listOf("Lavado"), receipt.services.map { it.nombre })
         assertEquals(BigDecimal("17500.50"), receipt.total)
+        assertEquals(FakeRepository.ENTRY_TEMPLATE.contenido, receipt.template)
+        assertFalse(model.state.manualWhatsAppUnavailable)
         assertEquals(1, source.emailCalls)
         assertEquals(0, source.whatsAppCalls)
         assertNull(model.state.whatsAppStatus)
@@ -617,6 +619,24 @@ class IngresoViewModelTest {
         assertNull(model.state.manualWhatsAppReceipt)
         assertTrue(model.state.reviewRequired)
         assertFalse(model.state.manualWhatsAppAutoOpen)
+        assertEquals(0, source.whatsAppCalls)
+    }
+
+    @Test
+    fun manualTemplateFailureDoesNotUndoConfirmedRegistrationOrOpenWhatsApp() = runTest(dispatcher) {
+        val source = FakeRepository().apply { failManualTemplate = true }
+        val model = model(source)
+        runCurrent()
+        fill(model)
+        model.save()
+        runCurrent()
+
+        assertEquals(1, source.calls)
+        assertEquals(NoticeKind.SAVED, model.state.notice?.kind)
+        assertFalse(model.state.reviewRequired)
+        assertNull(model.state.manualWhatsAppReceipt)
+        assertFalse(model.state.manualWhatsAppAutoOpen)
+        assertTrue(model.state.manualWhatsAppUnavailable)
         assertEquals(0, source.whatsAppCalls)
     }
 
@@ -792,6 +812,7 @@ class IngresoViewModelTest {
     }
 
     private class FakeRepository : IngresoRepository {
+        var failManualTemplate = false
         var calls = 0
         var lastLookup: String? = null
         var failLoad = false
@@ -815,6 +836,11 @@ class IngresoViewModelTest {
         var failWhatsApp = false
         var whatsAppGate: CompletableDeferred<WhatsAppNotificationResult>? = null
         var whatsAppResult = WhatsAppNotificationResult(1, "ACCEPTED")
+
+        override suspend fun manualTemplate(): ManualWhatsAppTemplate? {
+            if (failManualTemplate) throw IOException("Template unavailable")
+            return ENTRY_TEMPLATE
+        }
 
         override suspend fun notifyEmail(idTurno: Int): EmailNotificationResult {
             emailCalls++
@@ -871,6 +897,14 @@ class IngresoViewModelTest {
             saveGate?.await()
             if (failAfterWrite) throw RegistrationException(true, "T-20261028-001", IOException())
             return SavedTurn(1, "T-20261028-001")
+        }
+
+        companion object {
+            val ENTRY_TEMPLATE = ManualWhatsAppTemplate(
+                "INGRESO",
+                "Hola {NombreCliente}. Placa {Placa}. Servicios {Servicios}. Total {Total}.",
+                true,
+            )
         }
     }
 }

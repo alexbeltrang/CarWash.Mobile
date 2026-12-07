@@ -95,7 +95,7 @@ class AsignacionScreenTest {
         show(repo, admin = true)
         rule.onNodeWithText("ABC123").performClick()
         rule.onNodeWithText("Ana Paz").performClick()
-        rule.onNodeWithText("No hay una caja abierta. Abra la caja desde el escritorio antes de asignar.").assertExists()
+        rule.onNodeWithText("No hay una caja abierta. Abra la caja desde el escritorio antes de asignar o liberar.").assertExists()
     }
 }
 

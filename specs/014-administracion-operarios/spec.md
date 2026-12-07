@@ -97,6 +97,19 @@ por cada dia de la semana.
 2. La API rechaza `idOperario <= 0` con HTTP 400 y no crea una fila de
    asistencia.
 
+### Consultar e imprimir liquidaciones historicas
+
+1. Como administrador de escritorio, puedo consultar liquidaciones guardadas
+   por rango de fechas y por operario o para todos los operarios.
+2. Al liquidar, se archivan junto con los totales los datos disponibles para
+   reconstruir e imprimir el detalle por turno, incluidos base y porcentajes
+   usados.
+3. Las liquidaciones anteriores sin snapshot muestran los totales guardados y
+   señalan claramente que el detalle por turno y el nombre historico no fueron
+   archivados; no se sustituyen con datos actuales.
+4. La impresion se inicia desde el dialogo estandar de Windows e imprime los
+   resultados de la consulta activa sin volver a calcular la liquidacion.
+
 ## Fuera de alcance
 
 - Borrado fisico de operarios o comisiones.

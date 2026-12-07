@@ -12,6 +12,7 @@
 - [X] T026 Mostrar en la tabla de nómina el porcentaje efectivo ponderado realmente aplicado por operario y documentar los casos de asistencia que activan el porcentaje fijo.
 - [X] T027 Ajustar las columnas de la tabla al contenido y aplicar la tasa fija si falta el registro de asistencia de cualquiera de los siete días de la semana o hay una falta injustificada.
 - [X] T028 Bloquear el registro de asistencia sin operario seleccionado en el formulario y rechazar IDs no positivos en la API.
+- [X] T029 Conservar snapshots de nomina, consultar liquidaciones historicas por rango/operario e imprimirlas; marcar los registros antiguos cuyo detalle no fue guardado.
 
 - [X] T001 Confirmar reglas de cobertura semanal e inactivacion logica.
 - [X] T002 Agregar endpoints administrativos autenticados y validacion atomica para operarios y comisiones en `../CarWashApi`.

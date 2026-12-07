@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.carwash.mobile.empresa.EmpresaDto
 import com.carwash.mobile.empresa.LocalEmpresa
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,6 +28,7 @@ import com.carwash.mobile.ingreso.IngresoRepository
 import com.carwash.mobile.ingreso.IngresoScreen
 import com.carwash.mobile.ingreso.IngresoViewModel
 import com.carwash.mobile.ingreso.InProcessTurn
+import com.carwash.mobile.ingreso.ManualWhatsAppTemplate
 import com.carwash.mobile.ingreso.NoticeKind
 import com.carwash.mobile.ingreso.PlateLookup
 import com.carwash.mobile.ingreso.RegistrationException
@@ -48,6 +50,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 import java.math.BigDecimal
+import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
@@ -56,7 +59,7 @@ class MainActivityTest {
     private lateinit var model: IngresoViewModel
     private lateinit var repository: FakeRepository
     private lateinit var settings: MemorySettings
-    private val whatsAppIntents = mutableListOf<Intent>()
+    private val whatsAppIntents = CopyOnWriteArrayList<Intent>()
     private var whatsappMissing = false
     private val showScreen = mutableStateOf(true)
     private val company = mutableStateOf<EmpresaDto?>(null)
@@ -193,6 +196,7 @@ class MainActivityTest {
 
     @Test
     fun manualWhatsAppIncludesTheServerPickupCode() {
+        repository.entryTemplate = FakeRepository.ENTRY_TEMPLATE_WITH_PICKUP_CODE
         composeRule.runOnIdle { model.configurePickup { _, _ -> "0123456789ABCDEF" } }
         fillForm()
         composeRule.onNodeWithTag("save").performClick()
@@ -481,7 +485,11 @@ class MainActivityTest {
         composeRule.onNodeWithTag("openWhatsApp").performScrollTo().assertIsNotEnabled()
         composeRule.runOnIdle { assertTrue(whatsAppIntents.isEmpty()) }
         composeRule.onNodeWithTag("whatsappRecipient").performScrollTo().performTextReplacement("+573000000000")
-        composeRule.onNodeWithTag("openWhatsApp").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals("+573000000000", model.state.manualWhatsAppReceipt?.phone)
+        }
+        composeRule.onNodeWithTag("openWhatsApp").performScrollTo().assertIsEnabled().performClick()
+        composeRule.waitUntil(5_000) { whatsAppIntents.size == 1 }
         composeRule.runOnIdle {
             assertEquals(1, whatsAppIntents.size)
             assertEquals(1, repository.writes)
@@ -594,6 +602,7 @@ class MainActivityTest {
     }
 
     private class FakeRepository : IngresoRepository {
+        var entryTemplate = ENTRY_TEMPLATE
         var writes = 0
         var sessionRequired = false
         var failAfterWrite = false
@@ -607,6 +616,8 @@ class MainActivityTest {
         var emailCalls = 0
         var updates = 0
         var lookupInProcess: InProcessTurn? = null
+
+        override suspend fun manualTemplate() = entryTemplate
 
         override suspend fun notifyEmail(idTurno: Int): EmailNotificationResult {
             emailCalls++
@@ -666,5 +677,32 @@ class MainActivityTest {
 
         override suspend fun retryEmail(idTurno: Int) =
             EmailNotificationResult(idTurno, "ACCEPTED", "NONE")
+
+        companion object {
+            val ENTRY_TEMPLATE = ManualWhatsAppTemplate(
+                "INGRESO",
+                """🚘 *RECEPCIÓN DE VEHÍCULO*
+
+Hola, {NombreCliente} 👋
+Recibimos tu vehículo.
+
+🔖 *Placa:* {Placa}
+🚗 *Marca:* {Marca}
+
+🧽 *Servicios autorizados*
+{Servicios}
+
+💰 *TOTAL A PAGAR: {Total}*
+
+¡Gracias por confiar en nosotros! ✨""",
+                true,
+            )
+            val ENTRY_TEMPLATE_WITH_PICKUP_CODE = ENTRY_TEMPLATE.copy(
+                contenido = ENTRY_TEMPLATE.contenido.replace(
+                    "¡Gracias",
+                    "🔐 *Código de retiro: {CodigoRetiro}*\n\n¡Gracias",
+                ),
+            )
+        }
     }
 }

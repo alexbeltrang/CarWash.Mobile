@@ -422,6 +422,16 @@ manual e intentar cerrar tanto con guardado exitoso como con un fallo.
 4. **Given** la jornada abierta, **When** falla la confirmacion del guardado,
    **Then** no se anuncia exito; se conserva el conteo introducido y se consulta
    el estado antes de permitir un reintento que pueda duplicar el cierre.
+5. **Given** propinas QR registradas para una jornada, **When** se revisa y
+   confirma el cierre, **Then** se muestran desglosadas como transferencia,
+   suman a los ingresos por transferencia y su entrega inmediata en efectivo
+   al operario reduce el efectivo esperado en el mismo importe; el resumen muestra
+   una fila titulada "Propinas por QR" con la sumatoria de las propinas de la caja
+   abierta a la derecha. El registro valida operario y revision de caja y queda
+   incluido en el snapshot.
+   Si SQLite las almacena como REAL, solo se acepta el importe cuando coincide
+   exactamente con el resultado de su operacion QR versionada confirmada; un REAL
+   sin esa evidencia o con valor distinto sigue bloqueando el cierre.
 
 ---
 
@@ -490,6 +500,36 @@ confirmado y que todo cambio permitido queda identificado.
   la reapertura habilita solo correcciones de sus operaciones existentes.
 5. **Given** un usuario sin permisos de administrador, **When** intenta reabrir
   o borrar registros financieros, **Then** se rechaza sin modificar datos.
+6. **Given** un administrador consulta una version con su detalle cargado,
+  **When** solicita imprimirla, **Then** se imprime su metadata y snapshot
+  persistido sin recalcular desde movimientos actuales; los valores
+  desconocidos de cierres legado permanecen identificados como desconocidos.
+7. **Given** un administrador abre el historial de cierres, **When** consulta
+  un rango, **Then** ve las versiones en una tabla y puede abrir el detalle
+  formateado con doble clic o con un boton; desde ese dialogo puede imprimir
+  el snapshot seleccionado en papel de 60 mm.
+8. **Given** un cierre nuevo, **When** se conserva su snapshot, **Then** el
+  reporte historico archiva pagos por medio, producido total, comisiones,
+  gastos, vales, servicios finalizados y produccion/comision por operario.
+  Producido suma `Turnos.Valor` y comisiones suma `Turnos.ValorComision` solo
+  para turnos de la caja finalizados (`Estado` y `FechaHoraFin`).
+9. **Given** una version cuyo snapshot contiene el reporte, **When** se abre o
+  imprime el detalle, **Then** presenta un resumen de autolavado y la tabla
+  por operario con los totales guardados, sin consultar movimientos actuales.
+10. **Given** un snapshot antiguo sin reporte por operario, **When** se abre o
+  imprime, **Then** muestra los pagos, gastos, vales y totales disponibles en
+  el propio snapshot, informa que producción/comisiones por operario no fueron
+  archivadas y no consulta las tablas operativas actuales.
+11. **Given** el detalle de una versión histórica cargado, **When** el
+  administrador solicita imprimir, **Then** ve primero una vista preliminar
+  del reporte de 60 mm con selector de zoom y longitud ajustada al contenido,
+  y solo se envía a la impresora al confirmar Imprimir.
+12. **Given** la empresa tiene un logo configurado, **When** se abre la vista
+  preliminar del cierre, **Then** el logo aparece centrado antes del contenido
+  y solo en la primera página, sin superponerse al texto; gastos y vales se
+  muestran cada uno como un total agregado, mientras los pagos mantienen el
+  detalle por medio. Sin logo configurado, el reporte conserva su encabezado
+  textual y contenido.
 
 ---
 
@@ -556,8 +596,14 @@ operacion queda aceptada sin una jornada valida.
   y discrepancias detectadas sin pedir edicion manual de datos al cajero.
 - **FR-003**: Separar apertura, cobros por medio, deuda pendiente, gastos y vales.
   Efectivo esperado = apertura + cobros netos validos en efectivo - gastos netos
-  validos en efectivo - vales netos validos pagados en efectivo. Mostrar otros
-  medios por separado y no descontar dos veces un mismo desembolso.
+  validos en efectivo - vales netos validos pagados en efectivo - propinas QR
+  verificadas entregadas en efectivo. Mostrar el ingreso QR como transferencia,
+  informar su entrega separada y no descontar dos veces un mismo desembolso. El
+  formulario de gastos DEBE enviar el ID del medio asociado a la opcion visible
+  seleccionada y mostrar ese medio en la confirmacion antes de registrar; solo
+  anunciar exito si la respuesta confirma el mismo ID enviado. Todo gasto y
+  correccion de gasto DEBE usar exclusivamente el medio Efectivo; la API debe
+  rechazar otros medios, independientemente de las restricciones del formulario.
 - **FR-004**: La diferencia DEBE ser efectivo contado menos efectivo esperado;
   conservarla con su signo. Permitir cerrar con diferencia justificada, sin
   modificar cobros ni saldos automaticamente para hacerlos coincidir.
@@ -570,7 +616,7 @@ operacion queda aceptada sin una jornada valida.
 - **FR-007**: Solo DEBE existir un cierre confirmado vigente por jornada;
   doble clic, reintento o dos puestos no deben duplicar sus efectos.
 - **FR-008**: Si cambia la jornada desde la revision, exigir una nueva revision
-  antes de confirmar; impedir agregar cobros, gastos o vales a una caja cerrada.
+  antes de confirmar; impedir agregar cobros, gastos, vales o propinas a una caja cerrada.
 - **FR-009**: Conservar los permisos vigentes de apertura, consulta y cierre.
   Las correcciones financieras DEBEN requerir administrador, confirmacion y
   motivo; ninguna opcion nueva debe ampliar permisos a otros perfiles.
@@ -608,9 +654,16 @@ operacion queda aceptada sin una jornada valida.
 - **FR-017**: Conservar facturas emitidas y su historial; esta funcionalidad no
   autoriza borrar documentos fiscales, cambiar impuestos o implementar notas
   fiscales, devoluciones reales ni envio de nuevos mensajes.
-- **FR-018**: Revisar compatibilidad de jornadas, turnos, cobros, gastos y vales
+- **FR-018**: Revisar compatibilidad de jornadas, turnos, cobros, gastos, vales y propinas
   existentes antes de habilitar el nuevo cierre; cualquier normalizacion de
   datos operativos requiere revision, respaldo y autorizacion separada.
+- **FR-019**: Registrar propinas recibidas por QR mediante un comando atomico
+  con revision de caja y operario activo; mostrarlas como ingreso por transferencia
+  y como entrega en efectivo al operario, descontando esa entrega del efectivo
+  esperado y mostrandola en una fila separada del cierre y del snapshot.
+  Un importe SQLite REAL solo es verificable si coincide con la operacion QR
+  confirmada que identifica la misma propina, caja y operario; no relajar la
+  validacion de importes REAL historicos sin evidencia versionada.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -618,6 +671,9 @@ operacion queda aceptada sin una jornada valida.
   inicial, movimientos asociados y estado abierto o cerrado.
 - **Movimiento financiero**: Cobro, gasto o vale efectivamente registrado,
   con importe, medio, jornada, estado y relacion con la operacion correspondiente.
+- **Propina QR**: Importe recibido por transferencia y asociado a un operario y
+  jornada, que se entrega inmediatamente en efectivo al operario; se suma a
+  transferencias y se resta del efectivo esperado.
 - **Turno**: Operacion de servicio con cobros y asociaciones cuya correccion
   debe preservar la coherencia del historial operativo y financiero.
 - **Cierre confirmado**: Version del resultado verificable de una jornada, con

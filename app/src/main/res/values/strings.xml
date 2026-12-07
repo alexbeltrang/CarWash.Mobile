@@ -119,8 +119,9 @@
     <string name="whatsapp_manual_dismiss">Descartar mensaje manual</string>
     <string name="whatsapp_recipient">Celular WhatsApp (+código de país)</string>
     <string name="whatsapp_invalid_phone">Ingrese el número internacional comenzando por + y el código de país.</string>
-    <string name="whatsapp_manual_message">🚘 *RECEPCIÓN DE VEHÍCULO*\n\nHola, %1$s 👋\nRecibimos tu vehículo.\n\n🔖 *Placa:* %2$s\n🚗 *Marca:* %3$s\n\n🧽 *Servicios autorizados*\n%4$s\n\n💰 *TOTAL A PAGAR: %5$s*\n\n¡Gracias por confiar en nosotros! ✨</string>
     <string name="whatsapp_manual_service">✅ %1$s: %2$s</string>
+    <string name="whatsapp_template_unavailable">Ingreso guardado. No se pudo cargar la plantilla de WhatsApp.</string>
+    <string name="whatsapp_template_invalid">La plantilla de WhatsApp contiene un dato pendiente. No se abrió WhatsApp.</string>
     <string name="whatsapp_open">Abrir WhatsApp</string>
     <string name="whatsapp_country_code">Prefijo de país WhatsApp</string>
     <string name="whatsapp_invalid_country_code">Ingrese + y entre 1 y 3 dígitos, por ejemplo +57.</string>

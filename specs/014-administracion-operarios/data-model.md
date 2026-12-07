@@ -47,3 +47,18 @@ intenta repararla desde la unica regla semanal del operario para el dia de
 `FechaHoraIngreso`; sin una regla unica y valida, no devuelve el turno para
 liquidar. Al confirmar, solo los IDs calculados se marcan pagados dentro de la
 misma transaccion que registra la liquidacion.
+
+## Historial de liquidaciones (`LiquidacionOperario`)
+
+Cada confirmacion conserva el periodo, la fecha de liquidacion, totales y un
+`DetalleJson` con el snapshot calculado: nombre visible, IDs/fechas de turnos,
+base, porcentaje guardado, porcentaje aplicado, regla aplicada, comision y si
+se aplico el ajuste por inasistencia (incluida su tasa). El escritorio agrega
+la columna a bases SQLite existentes antes de consultar o insertar el historial.
+
+Los registros anteriores sin `DetalleJson` siguen consultables por sus totales
+persistidos y se identifican como historicos sin detalle por servicio ni nombre
+archivado. No se completan usando datos actuales que pudieran haber cambiado.
+La consulta se filtra por interseccion de periodo y permite seleccionar un
+operario o todos; la impresion usa el snapshot almacenado y señala la
+informacion ausente en registros antiguos.

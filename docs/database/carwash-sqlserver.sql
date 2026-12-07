@@ -191,7 +191,8 @@ BEGIN TRY
         Comision FLOAT(53) NULL,
         Vales FLOAT(53) NULL,
         TotalPagado FLOAT(53) NULL,
-        FechaLiquidacion DATETIME2(3) NULL
+        FechaLiquidacion DATETIME2(3) NULL,
+        DetalleJson NVARCHAR(MAX) NULL
     );
     CREATE TABLE dbo.Modulos (
         ModuloId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,

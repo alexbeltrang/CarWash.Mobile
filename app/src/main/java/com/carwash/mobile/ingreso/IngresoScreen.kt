@@ -195,6 +195,7 @@ fun IngresoScreen(
             if (state.loading || state.searching || state.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.notice?.let { NoticeBanner(it) }
             if (state.pickupReceiptUnavailable) Text(stringResource(R.string.pickup_receipt_unavailable), color = MaterialTheme.colorScheme.error)
+            if (state.manualWhatsAppUnavailable) Text(stringResource(R.string.whatsapp_template_unavailable), color = MaterialTheme.colorScheme.error)
             if (state.entryPrintStatus in listOf("FAILED", "UNKNOWN")) {
                 Text(stringResource(R.string.entry_print_unconfirmed),
                     color = MaterialTheme.colorScheme.error,
@@ -670,21 +671,36 @@ private fun ManualWhatsAppStatus(
     val services = receipt.services.joinToString("\n") { service ->
         context.getString(R.string.whatsapp_manual_service, service.nombre, money(service.precio ?: BigDecimal.ZERO))
     }
-    val baseMessage = stringResource(
-        R.string.whatsapp_manual_message, receipt.customer, receipt.plate,
-        receipt.brand, services, money(receipt.total),
-    )
     val header = com.carwash.mobile.empresa.empresaReceiptHeader(receipt.empresa,
         stringResource(R.string.company_nit), stringResource(R.string.company_phone))
-    val identifiedMessage = if (header.isBlank()) baseMessage else header + "\n\n" + baseMessage
-    val message = if (receipt.pickupCode.isBlank()) identifiedMessage else
-        identifiedMessage + "\n\n" + stringResource(R.string.pickup_whatsapp_code, receipt.pickupCode)
-    LaunchedEffect(autoOpen) {
+    val baseMessage = try {
+        renderManualWhatsAppTemplate(
+            receipt.template,
+            mapOf(
+                "NombreCliente" to receipt.customer,
+                "NombreAutolavado" to receipt.empresa?.nombreComercial.orEmpty(),
+                "Placa" to receipt.plate,
+                "Marca" to receipt.brand,
+                "Servicios" to services,
+                "Total" to money(receipt.total),
+                "CodigoRetiro" to receipt.pickupCode,
+            ),
+        )
+    } catch (_: ManualWhatsAppTemplateException) {
+        null
+    }
+    val message = baseMessage?.let { if (header.isBlank()) it else "$header\n\n$it" }
+    LaunchedEffect(autoOpen, message) {
         if (autoOpen) {
             onAutoOpenConsumed()
-            failed = phoneValid && !openManualWhatsApp(receipt.phone, message, startActivity)
-            needsRetry = failed || !phoneValid
-            if (phoneValid && !failed) onDismiss()
+            if (message != null) {
+                failed = phoneValid && !openManualWhatsApp(receipt.phone, message, startActivity)
+                needsRetry = failed || !phoneValid
+                if (phoneValid && !failed) onDismiss()
+            } else {
+                failed = false
+                needsRetry = false
+            }
         }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -701,9 +717,13 @@ private fun ManualWhatsAppStatus(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             singleLine = true, modifier = Modifier.fillMaxWidth().testTag("whatsappRecipient"),
         )
-        Text(message, Modifier.testTag("whatsappPreview"), style = MaterialTheme.typography.bodyMedium)
+        if (message == null) {
+            Text(stringResource(R.string.whatsapp_template_invalid), color = MaterialTheme.colorScheme.error)
+        } else {
+            Text(message, Modifier.testTag("whatsappPreview"), style = MaterialTheme.typography.bodyMedium)
+        }
         if (failed) Text(stringResource(R.string.whatsapp_open_failed), color = MaterialTheme.colorScheme.error)
-        if (needsRetry) FilledTonalButton(
+        if (needsRetry && message != null) FilledTonalButton(
             onClick = {
                 failed = !openManualWhatsApp(receipt.phone, message, startActivity)
                 needsRetry = failed

@@ -101,6 +101,24 @@
 
 ## Validacion de liquidacion de nomina
 
+- El escritorio conserva `DetalleJson` al confirmar cada liquidacion y migra
+  la columna en bases locales existentes. El historial filtra por interseccion
+  del rango seleccionado y por operario opcional; registros previos sin
+  snapshot muestran solo datos persistidos e identifican el detalle y nombre
+  historico no disponibles.
+- La impresion de nomina incluye los snapshots guardados; la impresion de
+  cierres requiere cargar primero la version y reproduce su snapshot persistido.
+  Ambas usan el dialogo estandar de impresion de Windows.
+- Validacion de compilacion:
+  ```powershell
+  $out = Join-Path $env:TEMP 'CarWashHistoryPrintBuild'
+  $obj = Join-Path $out 'obj'
+  dotnet build D:\WorkGitHub\CarWash\CarWash.csproj --configuration Release -p:OutputPath="$out\" -p:IntermediateOutputPath="$obj\"
+  ```
+  - Resultado: compilacion correcta, 0 errores y 124 advertencias del proyecto.
+    No hay pruebas de escritorio especificas para consulta/impresion de nomina;
+    no se abrio la base operativa ni se envio un trabajo a una impresora.
+
 - API:
   ```powershell
   $out = Join-Path $env:TEMP 'CarWashPayrollApiBuild'

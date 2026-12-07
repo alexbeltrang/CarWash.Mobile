@@ -1,5 +1,31 @@
 # Quickstart Validation: Cierre confiable
 
+## QR Tip Stored As REAL - 2026-12-05
+
+Read-only diagnosis identified the closing diagnostic `IMPORTE_NO_VERIFICABLE`:
+the versioned QR command had committed its exact amount and tip/caja/operator
+identifiers, while SQLite stored `RegistroPropinasOperarios.valorPropina` as
+REAL. The reader now uses the confirmed `PROPINA_QR` operation result as exact
+evidence only when its amount and identifiers match the stored row. Unversioned
+REAL values, mismatches, and REAL values in other financial sources remain
+invalid. No operational data was modified.
+
+The confirmed business effect is both sides of the movement: the tip remains
+transfer income and is immediately delivered to the operator in cash. The
+summary exposes `propinasEntregadasEfectivo` as a separate total and subtracts it
+from `efectivoEsperado` and the documentary `TotalFinal` comparison. The desktop
+close form labels the row `Propinas por QR` and shows the sum for the open caja
+to its right; no extra persisted payout row or schema change is introduced.
+
+Regression coverage: with a verified REAL tip of 35.5 and opening cash of 100,
+the QR close test verifies transfer income 35.5, cash payout 35.5 and expected
+cash 64.5 in both summary and snapshot; a mismatch test keeps the source invalid.
+The API Debug build and desktop build passed with no errors. The focused QR
+filter passed 3/3 tests after a temporary, validation-only MSBuild target
+excluded the unrelated pre-existing `RetiroVehiculosTests.cs` syntax error
+(CS1001/CS1002 at line 22); no repository source was changed for that exclusion.
+A normal test-project build remains blocked by that unrelated compile error.
+
 ## Correccion Android Tras Login: Verificada E Instalada - 2026-11-25
 
 ### Reinstalacion Limpia Posterior Solicitada Por El Usuario
@@ -408,7 +434,7 @@ data or configuration access. These observations are not implemented fixes.
 | ../CarWashApi/Controllers/TurnosMovimientosController.cs | RegistrarTurnoMovimiento, ActualizarTurnoMovimiento and DELETE write directly; reads/history alone require Administrador | Delegate versioned financial commands or reject legacy writes before mutation; historical ingreso-date filter is not caja assignment |
 | ../CarWash/Presentacion/Operacion/FrmGastoCaja.cs; ../CarWash/Controladores/GastosCajaController.cs; ../CarWashApi/Controllers/GastosCajaController.cs | Desktop posts gasto and separately updates caja; API registration, whole-entity PUT and DELETE are independent | Explicit disbursement medium, confirmed payment, state/revision guard and atomic audit; no default cash |
 | ../CarWash/Presentacion/Administracion/Operarios/FrmValeOperario.cs; ../CarWash/Controladores/ValesOperariosController.cs; ../CarWashApi/Controllers/ValesOperariosController.cs | Desktop posts vale with idCaja and computes a local total without persisting it; API has direct registration and reads by caja | Guard registration and classify payment explicitly; Descontado is not proof of cash disbursement |
-| ../CarWash/Presentacion/Administracion/Operarios/FrmRegistroPropinasOperarios.cs; ../CarWash/Controladores/RegistroPropinasOperariosController.cs; ../CarWashApi/Controllers/RegistroPropinasOperariosController.cs | Tip registration and caja PUT are separate; desktop adds tip to TotalIngresosTransferencias; API permits direct create/update/delete | Include in legacy-writer rejection/revision inventory; do not invent a tip payment category or cascade by caja/operario. Unsupported financial writes remain blocked before enabling close |
+| ../CarWash/Presentacion/Administracion/Operarios/FrmRegistroPropinasOperarios.cs; ../CarWash/Controladores/RegistroPropinasOperariosController.cs; ../CarWashApi/Controllers/RegistroPropinasOperariosController.cs | The old form posted through legacy endpoints, ignored a rejected result and separately updated the transfer cache; the API rejects legacy create/update/delete | Use the versioned QR-tip command; keep legacy routes rejected, classify only QR tips as transfer, and do not cascade by caja/operario |
 | ../CarWash/Controladores/FormaPagoController.cs; ../CarWash/Enum/FormaPago.cs; ../CarWashApi/Controllers/FormaPagoController.cs; ../CarWashApi/Modelos/FormaPago.cs | Desktop uses enum IDs while API GetAll reads the catalogue; fixture ID2 is Credito | Resolve actual categories and fingerprint catalogue contents; do not seed or assume fixed IDs |
 | ../CarWashApi/Controllers/TurnoServiciosController.cs; ../CarWashApi/Modelos/TurnoServicios.cs | Child create/update/delete and EnProceso service replacement mutate turno dependencies | Coordinate parent existence and deletion boundary, including existing IsDeleted service state; never soft-delete the requested turno/payment |
 | ../CarWashApi/Services/FacturacionService.cs; ../CarWashApi/Modelos/Factura.cs | IssueAsync creates a unique invoice by IdTurno within its own transaction | Issuance must share existence/deletion protection; issued invoice blocks payment/turno deletion, no fiscal rewrite |
@@ -423,8 +449,8 @@ Inventory gate: T015/T023/T024/T038/T039 and T060/T062 must use this list,
 including specialized turno PUT routes and tip callers, when rejecting or
 coordinating old writers. A direct/local SQL writer is not made safe by an API
 mutex. Do not enable close with an unsupported bypass or silently treat tips as
-collections. New business classification or operational normalization is not
-authorized by this inventory.
+collections. QR tips are explicitly classified as transfers by the 2026-12-05
+addendum; this does not authorize other tip types or operational normalization.
 
 Setup verification: all four projects are Git repositories. Existing ignores
 cover build/bin/obj outputs; test ignores also exclude user/secret/log/package
@@ -2603,6 +2629,51 @@ copias. Tampoco autoriza repetir P5/P6 o abrir/hash/copiar cualquier base en una
 fase futura. Un ensayo con datos conservados o una modificacion T2 exigiria
 nuevo alcance/rutas/permisos especificos, no hereda la autorizacion P6 agotada.
 
+### C086 - Reporte historico de autolavado
+
+`CajaSnapshotResponse` ahora archiva el reporte aditivo en nuevos cierres y
+recierres. La produccion y los servicios cuentan turnos de la caja con
+`Estado=true` y `FechaHoraFin`; los importes de produccion usan `Turnos.Valor`
+y la comision usa `Turnos.ValorComision`. El popup presenta pagos por medio,
+totales y una grilla por operario; la impresion de 60 mm usa los mismos valores
+del snapshot. Versiones anteriores muestran que el reporte no fue archivado,
+pero popup e impresion presentan pagos, gastos, vales y totales ya guardados
+en el resumen del snapshot. No consultan datos operativos para reconstruir la
+produccion por operario.
+
+Validacion ejecutada:
+- `dotnet test .\Carwash.API.Tests.csproj --filter FullyQualifiedName~CloseSnapshotArchivesAutolavadoTotalsAndFinishedOperatorProduction`
+  con artefactos aislados: 1/1 prueba aprobada; compilacion de la API y proyecto
+  de pruebas aprobada.
+- `dotnet build .\CarWash.csproj --no-restore -p:OutDir=<directorio-temporal>`
+  con salida aislada: exit code 0.
+- La compilacion normal de toda la suite de pruebas esta bloqueada por un error
+  preexistente en `RetiroVehiculosTests.cs:22` (`Facturacio` y
+  `Tests.Authenticate` quedaron separados). Para ejecutar el caso focalizado se
+  excluyo temporalmente solo ese archivo con `Directory.Build.targets`; el
+  archivo temporal fue retirado y el test preexistente no se modifico.
+- No se probo una impresora fisica ni se desplego API/escritorio.
+- Ajuste posterior solicitado: los snapshots antiguos muestran también pagos,
+  gastos, vales y totales disponibles en su resumen persistido, tanto en popup
+  como en impresión, manteniendo ausente el desglose por operario. Build del
+  escritorio con `OutDir` temporal: exit code 0; `git diff --check` aprobado.
+- La impresión ahora abre una vista preliminar de 60 mm; el usuario puede
+  cancelar o elegir Imprimir y confirmar el diálogo de impresora. Build del
+  escritorio con salida temporal: exit code 0; `git diff --check` aprobado.
+- La vista previa incluye niveles de zoom desde ajuste hasta 300%; la longitud
+  del rollo se estima desde el texto y queda acotada para conservar paginación.
+  Build del escritorio con salida temporal: exit code 0; `git diff --check`
+  aprobado. No se validó en una impresora física.
+- La impresión histórica conserva pagos desglosados por medio, agrega gastos y
+  vales sin separarlos por medio y usa el logo configurado, centrado sobre el
+  texto en la primera página. La ausencia de logo no impide imprimir. Se
+  conserva la longitud calculada y la paginación del rollo de 60 mm.
+- Validacion C087: se ejecuto `dotnet build` sobre
+  `D:\WorkGitHub\CarWash\CarWash.csproj` con `--no-restore` y
+  `-p:OutDir=<directorio-temporal>`; termino con codigo 0. No hubo diagnosticos
+  en `FrmHistorialCierres.cs`. `git diff --check` paso en ambos repositorios.
+  No se probo una impresora fisica.
+
 ### Decision C1+T1 Registrada Y Punto De Parada - 2026-11-25
 
 Usuario eligio explicitamente C1 (distinguir deuda sin recepcion de cobro) y
@@ -3537,3 +3608,45 @@ desktop/API together, review legacy diagnostics and back up separately. Any
 operational mapping/classification correction or deployment needs new explicit
 authorization and preserved original data. No install/restart/payment/deletion
 command against the real server is supplied by this quickstart.
+
+## Validacion de propinas QR - 2026-12-05
+
+- Pruebas API aisladas:
+  ```powershell
+  $out = Join-Path $env:TEMP 'CarWashQrTipTests'
+  dotnet test D:\WorkGitHub\CarWashApi.Tests\Carwash.API.Tests.csproj --no-restore --configuration Release --filter "FullyQualifiedName~QRPropinas" -p:OutputPath="$out\" -p:DefaultItemExcludesInProjectFolder=RetiroVehiculosTests.cs
+  ```
+  - Resultado: 2 pruebas aprobadas, 0 fallidas. Cubre alta/versionado,
+    transferencia y snapshot de cierre sin aumentar efectivo; también rechaza
+    importe cero y operario inactivo.
+- Escritorio:
+  ```powershell
+  $out = Join-Path $env:TEMP 'CarWashQrTipDesktop'
+  $obj = Join-Path $out 'obj'
+  dotnet build D:\WorkGitHub\CarWash\CarWash.csproj --no-restore --configuration Release -p:OutputPath="$out\" -p:IntermediateOutputPath="$obj\"
+  ```
+  - Resultado: compilacion correcta, 0 errores y 124 advertencias.
+- `git diff --check` en codigo y especificacion: correcto. No se hizo una
+  prueba visual manual del formulario.
+
+## Consulta e impresion de cierres historicos
+
+- El menu **Consultas > Historial de cierres** abre una ventana especifica con
+  tabla paginada, filtros de fecha/busqueda y versiones anteriores/vigentes.
+  Cada fila permite abrir el detalle con doble clic o con **Ver cierre de caja**.
+- El popup muestra metadata y cada campo/coleccion del snapshot con etiquetas y
+  valores formateados; no renderiza JSON crudo ni recalcula cifras actuales.
+  **Imprimir en 60 mm** abre el selector de impresora con un ancho de papel de
+  236 centesimas de pulgada (aproximadamente 60 mm), y envia el snapshot
+  seleccionado en paginas termicas.
+- Validacion: compilacion de escritorio correcta, 0 errores y 124 advertencias
+  del proyecto; `git diff --check` correcto. No se envio un trabajo a impresora
+  fisica ni se consulto/modifico la base operativa.
+
+## Correccion de fuentesInvalidas nulo
+
+- La respuesta paginada de cierres declara `fuentesInvalidas` opcional y la API
+  puede enviarla como `null`; el escritorio ahora modela esa nulabilidad y solo
+  recorre diagnosticos cuando la lista existe.
+- Validacion: compilacion de escritorio correcta, 0 errores y 124 advertencias;
+  `git diff --check` correcto. No se ejecutaron consultas contra datos reales.

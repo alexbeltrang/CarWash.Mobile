@@ -392,6 +392,8 @@ closing date (opening date only when legacy closing date is unknown), pagina=1,
 tamanoPagina=50, maximum200. Invalid range/date/bounds/offset overflow gives400.
 Items are versions, including replaced ones, ordered date/caja/version descending;
 totalCount counts filtered versions, not just jornadas. No GET creates metadata.
+The paginated response may omit `fuentesInvalidas` or return it as `null`;
+clients display those diagnostics only when the list is present and non-empty.
 
 Version item/detail fields: id, idCaja, version, origen, vigente, responsable,
 confirmadoEnUtc, snapshot, efectivoContado, diferencia, justificacionDiferencia,
@@ -421,6 +423,39 @@ Desktop existing movement form uses its date range/page for historical versions,
 explicit version detail and default-No reopening. Reclosure opens the existing
 closing form with an explicit historical ID, without looking up operational caja.
 Both flows retain frozen input/original UUID on response loss or denied lookup.
+An administrator can print only after loading a version's detail; the standard
+Windows print dialog receives that version's stored metadata and snapshot.
+Printing never recalculates the closed totals from current movement rows.
+The dedicated desktop history view lists the paginated closure versions in a
+grid. Double-click or an explicit detail action opens a formatted modal view;
+its print action uses a 60 mm paper width and prints the selected version's
+persisted snapshot without live joins or re-computation.
+Printing opens a preview of that same 60 mm document first; the user must select
+Imprimir in the preview and confirm the printer dialog before the job is sent.
+The preview supports explicit zoom levels and sizes the roll length to the
+report content, bounded so longer reports continue across pages.
+New `CajaSnapshotResponse` values may contain an additive `reporteAutolavado`
+object: `pagosPorMedio`, `producidoTotal`, `comisionesTotal`, `gastosTotal`,
+`valesTotal`, `serviciosFinalizados`, and `produccionOperarios[]` with archived
+operator ID/name, produced amount, commission amount, and service count. Older
+snapshots omit this object; clients label unavailable operator detail and do not
+reconstruct it from current `Turnos` or operator records. Production and service
+counts aggregate turns assigned to the caja that have `Estado=true` and a
+`FechaHoraFin`; production sums stored `Turnos.Valor`, and commissions sum stored
+`Turnos.ValorComision`, grouped by the archived operator identity/name. Payment,
+expense, and voucher totals use the already validated closing summary values.
+For older snapshots without `reporteAutolavado`, the desktop history view and
+print may present only the payments, expenses, vouchers, and totals already
+stored in that snapshot's `resumen`; operator production/commission remains
+explicitly unavailable and no live operational tables are queried.
+The 60 mm historical print follows the requested receipt layout: payment totals
+remain itemized by payment medium, while expenses and vouchers are each shown
+as one aggregate without a payment-medium breakdown. The configured
+`EmpresaController.Actual.LogoBase64` image is centered above the report on its
+first page only; the text starts below it. With no configured logo, the textual
+header and report remain printable. Preview and print use the same snapshot
+content; the logo is presentation data from the current company configuration,
+not part of the archived closure snapshot.
 
 ## Reads (US1/US2/US3 Available Above)
 
@@ -472,9 +507,12 @@ rules or Android payload changes; isolated acceptance covers both routes.
 Summary fields: idCaja, estado (ABIERTA/CERRADA/EN_REVISION), revision,
 resumenToken, periodo/zone, apertura, cobrosPorMedio, creditoPendiente,
 gastosPorMedio, valesPorMedio, efectivoEsperado, discrepanciasAcumulados,
-fuentesInvalidas, puedeCerrar. Category names come from validated catalogue;
-no assumed numerical IDs. A discrepant cache alone is warning, not a fabricated
-source: invalid/ambiguous financial data gives puedeCerrar=false.
+propinasTransferencia, propinasEntregadasEfectivo, fuentesInvalidas, puedeCerrar.
+Category names come from validated catalogue; no assumed numerical IDs. QR tips
+are reported separately as transfer income and as cash delivered to the operator;
+the same verified amount is subtracted from `efectivoEsperado`. A discrepant cache
+alone is warning, not a fabricated source: invalid/ambiguous financial data gives
+puedeCerrar=false.
 
 Pagination defaults50, maximum200, stable ordering and totalCount; invalid
 range/page ->400. Closed display uses snapshots, not live recalculated totals.
@@ -493,6 +531,40 @@ range/page ->400. Closed display uses snapshots, not live recalculated totals.
 | POST /api/Turnos/{id}/borrado | revisionesEsperadas for all cajas, impactoToken, motivo | Admin; 200 physical deletion graph and audit |
 | POST /api/CajaDiaria/{id}/gastos | revisionEsperada, importe, idFormaPagoSalida, concepto, observaciones? | Session; 201 confirmed disbursement/revision |
 | POST /api/CajaDiaria/{id}/vales | revisionEsperada, importe, idFormaPagoSalida, idOperario, motivo | Session; 201 confirmed disbursement/revision |
+| POST /api/CajaDiaria/{id}/propinas | revisionEsperada, importe, idOperario, observaciones | Session; 201 QR tip/revision; transfer income and immediate cash payout |
+
+The desktop expense form offers only the unique catalog entry categorized as
+`EFECTIVO`; registration and expense correction reject other categories with
+`400 INVALID_COMMAND`. The form binds the visible name to its catalog ID,
+confirms the selected name before submission, and sends that matching ID as
+`idFormaPagoSalida`. The 201 result includes `idFormaPagoSalida`; the client must
+verify it matches the submitted ID before reporting success. Vouchers retain
+their existing non-credit payment-medium choices.
+
+## QR Tip Addendum - 2026-12-05
+
+The explicit QR-tip workflow supersedes the earlier inventory note that tip
+sources were unsupported. The desktop form writes through the versioned caja
+command; the legacy direct POST/PUT/DELETE routes remain rejected. The command
+requires an open caja, current revision, positive invariant amount, active
+operator, and non-empty observation, then atomically persists the tip, updates
+the legacy transfer cache, revision, idempotency result, and audit record.
+
+Active, verifiable tips are exposed as `propinasTransferencia` in the summary and
+as separate `Propinas` source rows in the closing snapshot. They add to transfer
+income and are immediately paid out to the operator in cash. The summary exposes
+that payout as `propinasEntregadasEfectivo`, and the cash formula is opening plus
+validated cash receipts minus confirmed cash expenses, vouchers, and verified
+QR tip payouts. Invalid amount/date/
+operator/state or caja assignment blocks closure. Deleted tips are excluded.
+No new generic payment category or QR provider integration is introduced.
+
+SQLite may persist the decimal column of `RegistroPropinasOperarios` with REAL
+storage affinity. Such a tip is verifiable only when its stored amount exactly
+matches the positive invariant amount in the confirmed `PROPINA_QR` operation
+result for that same tip ID, caja, and operator. Unversioned REAL values and
+REAL values differing from the committed result remain `IMPORTE_NO_VERIFICABLE`;
+this does not relax validation of other financial sources.
 | POST /api/CajaDiaria/{id}/gastos/{gasto}/correccion | revisionEsperada, importe, idFormaPagoSalida, motivo | Admin; 200 correction/audit/revision |
 | POST /api/CajaDiaria/{id}/vales/{vale}/correccion | revisionEsperada, importe, idFormaPagoSalida, motivo | Admin; 200 correction/audit/revision |
 

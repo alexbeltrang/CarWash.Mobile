@@ -4,6 +4,22 @@ description: "Tareas ejecutables para cierre de caja, correccion y reapertura ve
 
 # Tasks: Cierre de caja sencillo y confiable
 
+## Correccion autorizada: propinas QR en cierre - 2026-12-05
+
+- [x] C075 Agregar regresiones aisladas para registrar propina QR con revision, reflejarla en el resumen/snapshot como transferencia y confirmar que no aumenta el efectivo esperado; rechazar importe cero y operario inactivo.
+- [x] C076 Implementar POST versionado de propina QR en la API y lectura validada en caja; mantener las rutas legacy bloqueadas y documentar contrato/fuentes.
+- [x] C077 Migrar FrmRegistroPropinasOperarios al comando atomico con UUID y resultado desconocido recuperable; retirar escrituras separadas de registro/acumulados.
+- [x] C078 Mostrar propinas QR separadas y sumar al total de ingresos/transferencias del cierre, sin alterar efectivo esperado; validar API, escritorio y diff.
+- [x] C079 Verificar importes QR almacenados como SQLite REAL contra el resultado atomico confirmado de la misma propina/caja/operario; conservar rechazo para REAL sin evidencia o discrepante y cubrir regresion.
+- [x] C080 Mostrar "Propinas por QR" con la sumatoria diaria de la caja abierta a la derecha, descontar su entrega del efectivo esperado y su conciliacion; validar resumen, snapshot y cierre de escritorio.
+- [x] C081 Vincular el medio visible del formulario de gastos con su ID de catalogo, confirmar el medio antes de enviar, verificar el ID de respuesta y validar que solo el gasto guardado como efectivo descuente el efectivo esperado.
+- [x] C082 Restringir registro y correccion de gastos a Efectivo en el formulario y la API; rechazar otros medios con regresiones y conservar los medios permitidos para vales.
+- [x] C083 Imprimir la version de cierre seleccionada desde su snapshot persistido y habilitarlo solo despues de cargar el detalle; validar la compilacion del escritorio.
+- [x] C084 Crear consulta dedicada de cierres historicos con grilla paginada, popup de detalle formateado por doble clic/boton e impresion del snapshot en papel de 60 mm.
+- [x] C085 Alinear CajaPaginaDTO con fuentesInvalidas opcional/null en respuestas paginadas y evitar NullReferenceException en las consultas de movimientos e historial; validar build.
+- [x] C086 Archivar pagos, totales y turnos finalizados por operario en cada nuevo snapshot; mostrar el reporte en popup/impresion historica, presentar solo los totales guardados para snapshots antiguos y ofrecer vista previa con zoom y longitud de papel ajustada.
+- [x] C087 Alinear la impresion historica al formato solicitado: pagos por medio, gastos y vales agregados, y logo configurado centrado solo en la primera pagina; validar compilacion del escritorio y formato del diff.
+
 ## Correccion posterior: ingreso Android autenticado - 2026-11-25
 
 - [x] C070 Diagnosticar rechazo401 de getCajaActiva tras login y actualizar contrato.

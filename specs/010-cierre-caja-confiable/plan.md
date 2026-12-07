@@ -790,3 +790,16 @@ quickstart.md. No repetir planificacion o preguntar confirmaciones ya registrada
 Sin violaciones. Control de jornada, snapshot, auditoria y comando persistido
 son necesarios para FR-006/007/010/013/015. No contabilidad general, PDF nuevo
 ni pantallas redundantes. Descomposicion ejecutable posterior: `/speckit-tasks`.
+
+## Addendum: propinas QR - 2026-12-05
+
+The explicit QR-tip requirement adds a versioned `POST /api/CajaDiaria/{id}/propinas`
+command through `CajaDiariaService`; the legacy direct writer remains rejected.
+Persist the tip, update its legacy transfer aggregate, revision, idempotency
+result and audit in the existing caja transaction. The read model includes a
+separate transfer-tip total and snapshot rows. Since the QR tip is immediately
+paid to the operator in cash, expose a separate payout total and subtract it
+from expected cash; keep it distinct from ordinary expenses and vouchers. The
+desktop tip form uses the command client and reuses the same UUID after an
+uncertain result. No schema
+migration, provider integration, historical repair, deployment or installation.

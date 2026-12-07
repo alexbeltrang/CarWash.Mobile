@@ -80,6 +80,9 @@ interface CarWashApi {
 
     @POST("api/Turnos/{idTurno}/notificacion-whatsapp/reintentar")
     suspend fun retryWhatsApp(@Path("idTurno") idTurno: Int): Response<WhatsAppNotificationResult>
+
+    @GET("api/PlantillasWhatsAppManual")
+    suspend fun manualTemplates(): List<ManualWhatsAppTemplate>
 }
 
 interface IngresoRepository {
@@ -99,6 +102,7 @@ interface IngresoRepository {
     suspend fun retryEmail(idTurno: Int): EmailNotificationResult? = null
     suspend fun notifyWhatsApp(idTurno: Int): WhatsAppNotificationResult? = null
     suspend fun retryWhatsApp(idTurno: Int): WhatsAppNotificationResult? = null
+    suspend fun manualTemplate(): ManualWhatsAppTemplate? = null
 }
 
 class CashClosedException : IOException()
@@ -116,6 +120,9 @@ class ApiIngresoRepository(
     private val api: CarWashApi,
     private val now: () -> LocalDateTime = LocalDateTime::now,
 ) : IngresoRepository {
+    override suspend fun manualTemplate(): ManualWhatsAppTemplate? =
+        api.manualTemplates().firstOrNull { it.tipo == "INGRESO" && it.activa }
+
     override suspend fun load(): Catalog = Catalog(
         types = api.types().filterNot { it.isDelete },
         services = api.services(),

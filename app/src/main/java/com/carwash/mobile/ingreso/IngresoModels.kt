@@ -98,6 +98,11 @@ data class WhatsAppNotificationResult(
     val accion: String = "NONE",
 )
 enum class WhatsAppMode { MANUAL, AUTOMATIC }
+data class ManualWhatsAppTemplate(
+    val tipo: String,
+    val contenido: String,
+    val activa: Boolean,
+)
 
 data class ManualWhatsAppReceipt(
     val phone: String,
@@ -108,6 +113,7 @@ data class ManualWhatsAppReceipt(
     val total: BigDecimal,
     val pickupCode: String = "",
     val empresa: com.carwash.mobile.empresa.EmpresaDto? = null,
+    val template: String = "",
 )
 
 fun normalizeWhatsAppPhone(value: String): String? = value.trim()

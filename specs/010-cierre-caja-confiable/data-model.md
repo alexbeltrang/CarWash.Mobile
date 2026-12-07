@@ -3,6 +3,22 @@
 **Status**: Phases2..7 verified; attended T066 human SC-002 passed,69/69 tasks, no release.
 **Spec**: [spec.md](spec.md) | **Decisions**: [research.md](research.md)
 
+## Versioned QR Tip REAL Verification - 2026-12-05
+
+The existing `RegistroPropinasOperarios.valorPropina` column can store a
+versioned QR amount as SQLite REAL. Its decimal is accepted for the caja
+projection only when it exactly matches the positive invariant amount in the
+confirmed `CajaOperacion` result for the same tip ID, caja, and operator.
+Unversioned REAL values and mismatches remain invalid. This is operation-backed
+verification, not a general REAL conversion, a schema migration, or a repair of
+legacy data; no operational database was changed.
+
+The verified QR amount also represents an immediate cash payout to its operator:
+it remains transfer income, appears separately as `propinasEntregadasEfectivo`,
+and is subtracted from the expected cash projection and documentary `TotalFinal`
+comparison. This is a read-model calculation over the existing tip row; no
+additional payout row or persisted cache mutation is introduced.
+
 ## C1+T1 Read Projection Only - 2026-11-25
 
 No persisted model/DDL/migration change. Validated CREDITO with SQL NULL receiver

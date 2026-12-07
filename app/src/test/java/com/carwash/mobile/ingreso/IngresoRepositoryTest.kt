@@ -57,6 +57,32 @@ class IngresoRepositoryTest {
     }
 
     @Test
+    fun authenticatedManualEntryTemplateUsesSharedEndpointAndLoginToken() = runTest {
+        val authenticated = ApiIngresoRepository.create(Session(1, "Test", false, server.url("/").toString(), "test-token"))
+        respond(200, """[{"tipo":"INGRESO","contenido":"Hola {NombreCliente}, placa {Placa}.","activa":true}]""")
+
+        assertEquals(
+            ManualWhatsAppTemplate("INGRESO", "Hola {NombreCliente}, placa {Placa}.", true),
+            authenticated.manualTemplate(),
+        )
+        val request = server.takeRequest()
+        assertEquals("/api/PlantillasWhatsAppManual", request.path)
+        assertEquals("Bearer test-token", request.getHeader("Authorization"))
+    }
+
+    @Test
+    fun unauthorizedManualTemplateRequiresLogin() = runTest {
+        val authenticated = ApiIngresoRepository.create(Session(1, "Test", false, server.url("/").toString(), "test-token"))
+        respond(401, "")
+        try {
+            authenticated.manualTemplate()
+            fail("Expected session required")
+        } catch (_: IngresoSessionRequiredException) {
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
     fun unauthorizedCashRequiresLoginInsteadOfNetworkFailure() = runTest {
         val authenticated = ApiIngresoRepository.create(Session(1, "Test", false, server.url("/").toString(), "test-token"))
         respond(200, "[]")
