@@ -107,9 +107,16 @@ nombre/domicilio largos y datos antiguos sin factura.
   para el mismo turno no vuelve a preguntar. Consulta manual conserva confirmacion.
 - **FR-013**: Entregar scripts de creacion de estructura vacia SQLite y SQL Server
   incluyendo tablas del escritorio, notificaciones, empresa, impresion y factura.
-  Sin copiar registros, usuarios, secretos ni configuracion fiscal. SQLite se
-  verifica en base temporal; SQL Server no implica migrar ni cambiar el proveedor
-  SQLite de la API. Documentar requisitos y limites de verificacion del servidor.
+  Entregar ademas un script SQLite opcional con los catalogos de referencia
+  activos de la base aprobada: perfil Administrador, tipos de vehiculo, servicios
+  y formas de pago, conservando sus identificadores. No inventar filas de
+  Modulos/PerfilModulo cuando no existan en la fuente. Excluir precios, usuarios,
+  claves, personas, turnos, caja, facturas, datos de empresa y configuracion
+  fiscal. Entregar tambien un script SQLite completo de un solo archivo que
+  cree todas las tablas e indices del API y luego agregue esos catalogos en una
+  transaccion. Los scripts de esquema vacio no copian registros ni secretos.
+  Verificar las variantes SQLite en base temporal; SQL Server no implica migrar
+  ni cambiar el proveedor SQLite de la API. Documentar requisitos y limites.
 - **FR-014**: Formularios nuevos de escritorio (Empresa, Configuracion de
   facturacion, Facturas, Comprobante y retiro, Reporte diario) usan el estilo de
   Apertura/Cierre de caja: encabezado azul, fondo claro, Segoe UI y botones planos
@@ -138,8 +145,11 @@ nombre/domicilio largos y datos antiguos sin factura.
   DLL administradas/SQLite x64 y API autocontenida para instalacion sin Internet,
   Visual Studio ni SDK en destino. Solicitar elevacion solo al instalar.
 - **FR-018**: No copiar bases, usuarios, SMTP, tokens ni configuracion de produccion.
-  Base nueva vacia desde esquema versionado, usuario administrador elegido
-  durante instalacion sin clave predeterminada. Rechazar creacion si ya existe
+  Base nueva desde esquema versionado, con opcion de crearla con catalogos
+  basicos mediante un script completo y
+  usuario administrador sugerido como `master` (editable) durante la instalacion;
+  la contrasena la establece el usuario y no existe una clave predeterminada.
+  Rechazar creacion si ya existe
   base; API sin base nueva exige base existente compatible. Escritorio solo
   solicita URL de API externa. Configuracion y datos existentes se conservan
   al actualizar. No instalar componentes reales en el equipo de
@@ -164,7 +174,8 @@ nombre/domicilio largos y datos antiguos sin factura.
   del sistema simuladas, sin ejecutar borrado en la instalacion operativa.
 - **FR-020**: Reutilizar el sembrador del instalador API existente tambien al
   seleccionar una base compatible ya creada pero sin usuarios activos. Mostrar
-  usuario/contrasena inicial al seleccionar API; no incorporar clave fija.
+  usuario/contrasena inicial al seleccionar API; sugerir `master` como usuario
+  inicial editable y solicitar la contrasena al usuario, sin incorporar clave fija.
   Crear solo si no existen usuarios activos, conservar usuarios/datos existentes
   y eliminar el archivo temporal de credenciales. Mantener hosting Kestrel con
   tarea de inicio CarWashApi como el instalador original; no requiere IIS.
@@ -198,6 +209,9 @@ Comprador: nombre, tipo/numero de documento y contacto suministrados para esa fa
 - **SC-003**: Facturar/reimprimir no modifica turnos, pagos, comisiones ni caja.
 - **SC-004**: Cero emisiones con autorizacion vencida, rango agotado o datos obligatorios ausentes.
 - **SC-005**: Factura/logo legibles en vista previa de 80 mm y snapshot intacto tras editar empresa.
+- **SC-006**: El script completo crea todas las tablas del API y deja disponibles
+  los catalogos aprobados, sin usuarios, precios ni datos operativos; repetirlo
+  no duplica objetos ni filas.
 
 ## Assumptions
 
@@ -207,3 +221,5 @@ aporta autorizacion real. Tasa cero debe configurarse expresamente; sin configur
 no se emite. No se agregan impuestos al cobro ni se reconstruyen descuentos por
 servicio: se respeta el importe confirmado. Identificacion del comprador no se inventa.
 Correccion de sesion movil se documenta separadamente en specs/005-asignacion-operario.
+La carga de precios y la creacion del usuario administrador se realizan durante
+la configuracion de la instalacion; no se usan valores predeterminados.

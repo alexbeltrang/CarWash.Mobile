@@ -1,27 +1,49 @@
 # Creacion De Base De Datos
 
-Scripts de estructura vacia, sincronizados con CajaSchemaInitializer
-el 2026-11-24: 34 tablas y 34 indices explicitos, incluidos perfiles/modulos,
-cobros, notificaciones, comprobantes, impresion, empresa, facturacion y caja
-con control de revision, cierres inmutables, operaciones y auditoria.
-No incluyen usuarios, claves, catalogos, clientes ni datos fiscales.
-No son scripts de migracion o reparacion. Respaldar antes de trabajar con bases
+Scripts de creacion para bases nuevas. `carwash-sqlite-nuevo-negocio.sql` crea
+en una sola transaccion las 38 tablas y 38 indices del API y agrega los
+catalogos aprobados para iniciar. `carwash-sqlite.sql` sigue disponible como
+esquema vacio, y `carwash-sqlite-seed.sql` como componente de datos opcional.
+No se incluyen usuarios, claves, precios, clientes, turnos, caja, facturas,
+datos de empresa ni configuracion fiscal. Respaldar antes de trabajar con bases
 existentes; no ejecutar pruebas sobre la base operativa.
 
 ## SQLite
 
-[carwash-sqlite.sql](carwash-sqlite.sql) se ejecuta con SQLite 3. Desde la raiz
-del repositorio, este comando crea un archivo nuevo:
+[carwash-sqlite-nuevo-negocio.sql](carwash-sqlite-nuevo-negocio.sql) es el
+script completo recomendado para una base nueva. Desde la raiz del repositorio:
 
 ```powershell
-sqlite3 -bail "CarWash.nueva.db" ".read docs/database/carwash-sqlite.sql"
+sqlite3 -bail "AutoSplash.nueva.db" ".read docs/database/carwash-sqlite-nuevo-negocio.sql"
 ```
 
-Tambien puede abrir una base nueva en DB Browser for SQLite, ejecutar el archivo
-SQL en la pestaña Execute SQL y guardar los cambios.
+Tambien puede abrir una base vacia en DB Browser for SQLite, abrir este archivo
+en Execute SQL y ejecutarlo completo. Si usa los archivos por separado, ejecute
+primero el esquema y luego la semilla sobre la misma base:
+
+```powershell
+sqlite3 -bail "AutoSplash.nueva.db" ".read docs/database/carwash-sqlite.sql"
+sqlite3 -bail "AutoSplash.nueva.db" ".read docs/database/carwash-sqlite-seed.sql"
+```
+
 SQLite crea el archivo; no utiliza CREATE DATABASE ni requiere servidor.
-El script es transaccional y permite repetirlo con IF NOT EXISTS. No borra filas,
-pero tampoco corrige columnas o restricciones de una base preexistente.
+Los scripts son transaccionales y pueden repetirse sin duplicar sus objetos o
+registros catalogados. No corrigen columnas o restricciones de una base
+preexistente. No ejecute un script de datos por separado en una base sin esquema:
+por ejemplo, `FormaPago` se crea en el DDL y luego recibe sus catalogos.
+
+El script opcional conserva los identificadores y nombres activos presentes en
+la base consultada en modo solo lectura: perfil Administrador, tipos de vehiculo,
+servicios y formas de pago. No habia filas de Modulos ni PerfilModulo en esa base,
+por lo que no se inventan permisos. No incluye precios: configurarlos desde
+Administracion antes de registrar turnos. El instalador sugiere `master` como
+nombre editable del usuario inicial y solicita que se establezca su contrasena;
+el SQL no contiene cuentas ni contrasenas predeterminadas.
+
+El esquema incluye el indice de busqueda por placa y mantiene una sola copia
+de cada indice de caja por idCaja. La creacion de este indice no modifica una
+base ya existente; aplicar actualizaciones a bases existentes requiere ejecutar
+el DDL correspondiente con respaldo.
 
 P3 decimal TEXT (2026-11-24): solo las15 columnas financieras de CajaDiaria,
 Turnos, TurnosMovimientos, GastosCaja y ValesOperarios usan TEXT invariante

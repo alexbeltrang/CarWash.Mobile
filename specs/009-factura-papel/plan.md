@@ -14,6 +14,11 @@ emite, consulta historial y solicita impresion central de 60 mm
 (revision 2026-11-22); conservar snapshots/ancho historicos y UUID de recuperacion.
 Transaccion SQLite asigna numero y factura unica por turno atomicamente.
 Total del turno confirmado; concepto agrupado con base/IVA incluidos en ese total.
+La creacion de base mantiene DDL vacio, una semilla separada y un script de un
+solo archivo que crea el esquema completo antes de agregar catalogos de
+referencia, sin usuarios, precios ni registros operativos. El instalador sugiere
+el usuario inicial `master` y solicita que el administrador establezca su propia
+contrasena; el script SQL no contiene credenciales.
 
 ## Technical Context
 
@@ -30,7 +35,7 @@ Total del turno confirmado; concepto agrupado con base/IVA incluidos en ese tota
 **Storage**: ConfiguracionFacturacion Id1/JSON/Revision/SiguienteNumero; Factura
 IdUUID/IdTurno/Prefijo/Numero/DatosJson con indices unicos turno y prefijo-numero.
 
-**Testing**: xUnit con SQLite temporal, cliente/formulario escritorio compilados y renderer simulado.
+**Testing**: xUnit con SQLite temporal para DDL, semilla y script completo, cliente/formulario escritorio compilados y renderer simulado.
 
 **Target Platform**: Windows; Android sin emision fiscal.
 
@@ -56,7 +61,10 @@ Services/FacturacionService.cs,Controllers/FacturasController.cs}` y contexto/st
 escritorio `../CarWash/{DTOs/FacturaDTO.cs,Controladores/FacturasController.cs,
 Presentacion/Administracion/FrmFacturacion.cs,Presentacion/Operacion/FrmFactura.cs}`;
 enlace desde `FrmGestionDetalleVehiculo.cs` y menu `FrmPrincipal.cs`.
-Pruebas `../CarWashApi.Tests/FacturacionTests.cs` y probe compilado existente.
+Esquema y catalogos iniciales en `docs/database/carwash-sqlite.sql`,
+`docs/database/carwash-sqlite-seed.sql` y `docs/database/carwash-sqlite-nuevo-negocio.sql`.
+Pruebas `../CarWashApi.Tests/FacturacionTests.cs`, pruebas aisladas de esquema/
+semilla/script completo y probe compilado existente.
 
 ## Complexity Tracking
 

@@ -106,3 +106,20 @@ se escribe editor; se ejecuta secuencialmente en esta sesion para mantener valid
 ## Revision De Impresion 60 mm (2026-11-22)
 
 - [X] T044 [US3] Cambiar nuevas solicitudes/vista previa de factura a 60 mm; validar UUID/ancho y conservar lectura historica. Probar rechazo de nuevos 58/80 mm, conflicto con UUID historico y snapshot original intacto en FacturacionTests; compilar escritorio/probe aislados y actualizar spec/contrato/plan. Sin despliegue ni papel fisico; evidencia en ../010-cierre-caja-confiable/quickstart.md.
+
+## Phase 14: Catalogos Iniciales Opcionales
+
+- [X] T045 Actualizar FR-013/FR-018, plan, tareas y `docs/database/README.md` para conservar el esquema vacio y documentar una semilla SQLite separada, con exclusiones de privacidad y configuracion manual de precios/usuario.
+- [X] T046 Crear `docs/database/carwash-sqlite-seed.sql` desde los catalogos activos autorizados de la base en solo lectura: Administrador, tipos de vehiculo, servicios y formas de pago; conservar IDs y no agregar filas a Modulos/PerfilModulo vacios ni a tablas con precios o datos operativos.
+- [X] T047 Sincronizar `docs/database/carwash-sqlite.sql` con el indice de placa aprobado y eliminar las dos definiciones redundantes de indices de caja en una base nueva.
+- [X] T048 Probar ambos scripts en SQLite temporal, incluyendo repeticion idempotente, catalogos esperados, ausencia de usuarios/precios/operacion e integridad; registrar evidencia en quickstart.
+
+## Phase 15: Script Completo De Nuevo Negocio
+
+- [X] T049 Sincronizar el esquema vacio con las 38 tablas actuales del API, indices de cancelaciones/plantillas/comisiones e indice por placa; conservarlo sin filas.
+- [X] T050 Entregar `docs/database/carwash-sqlite-nuevo-negocio.sql` como script autocontenido que cree el esquema completo y agregue despues los catalogos aprobados en una transaccion unica.
+- [X] T051 Validar el archivo autocontenido en SQLite temporal y actualizar README, FR-013/FR-018, plan y quickstart; cubrir ausencia de datos operativos y ejecucion repetida.
+
+## Phase 16: Usuario Inicial Sugerido
+
+- [X] T052 Sugerir `master` como nombre editable del administrador inicial en el instalador, solicitar la contrasena durante la instalacion sin incluir una clave fija en SQL, y actualizar FR-018/FR-020, plan, tareas y documentacion; compilar Inno Setup y verificar en temporales la creacion/autenticacion.

@@ -105,6 +105,11 @@ CREATE TABLE IF NOT EXISTS "ConfiguracionFacturacion" (
     "Revision" INTEGER NOT NULL,
     "SiguienteNumero" INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS "ConfiguracionNomina" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_ConfiguracionNomina" PRIMARY KEY CHECK (Id = 1),
+    "AplicarAjusteInasistencia" INTEGER NOT NULL DEFAULT 1,
+    "PorcentajeInasistenciaNoAutorizada" TEXT NOT NULL DEFAULT '35'
+);
 CREATE TABLE IF NOT EXISTS "EmailNotifications" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_EmailNotifications" PRIMARY KEY AUTOINCREMENT,
     "IdTurno" INTEGER NOT NULL,
@@ -194,9 +199,7 @@ CREATE TABLE IF NOT EXISTS "OperarioComisiones" (
     "IdOperarioComision" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     "idOperario" INTEGER,
     "Porcentaje" FLOAT,
-    "DiaSemana" INTEGER,
-    "FechaInicio" BIGINT,
-    "FechaFin" BIGINT
+    "DiaSemana" INTEGER
 );
 CREATE TABLE IF NOT EXISTS "Operarios" (
     "idOperario" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -219,6 +222,12 @@ CREATE TABLE IF NOT EXISTS "Perfiles" (
     "NombrePerfil" VARCHAR(150),
     "isDelete" INTEGER
 );
+CREATE TABLE IF NOT EXISTS "PlantillasWhatsAppManual" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_PlantillasWhatsAppManual" PRIMARY KEY AUTOINCREMENT,
+    "Tipo" TEXT NOT NULL,
+    "Contenido" TEXT NOT NULL,
+    "Activa" INTEGER NOT NULL DEFAULT 1
+);
 CREATE TABLE IF NOT EXISTS "PrecioServicioVehiculo" (
     "IdServicioVehiculo " INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     "idServicio" INTEGER,
@@ -240,6 +249,15 @@ CREATE TABLE IF NOT EXISTS "Servicios" (
     "Nombre" VARCHAR,
     "IsDelete" INTEGER
 );
+CREATE TABLE IF NOT EXISTS "ServicioCancelaciones" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_ServicioCancelaciones" PRIMARY KEY AUTOINCREMENT,
+    "IdTurnoServicio" INTEGER NOT NULL,
+    "IdTurno" INTEGER NOT NULL,
+    "IdServicio" INTEGER NOT NULL,
+    "NombreServicio" TEXT NOT NULL,
+    "NumeroTurno" TEXT NULL,
+    "FechaHoraCancelacionUtc" TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS "TipoVehiculo" (
     "idTipoVehiculo" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     "Nombre" VARCHAR(50),
@@ -250,6 +268,15 @@ CREATE TABLE IF NOT EXISTS "TurnoServicios" (
     "idServicios" INTEGER,
     "IdTurno" INTEGER,
     "IsDeleted" INTEGER
+);
+CREATE TABLE IF NOT EXISTS "TurnoCancelaciones" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_TurnoCancelaciones" PRIMARY KEY AUTOINCREMENT,
+    "IdTurno" INTEGER NOT NULL,
+    "NumeroTurno" TEXT NULL,
+    "Observacion" TEXT NOT NULL DEFAULT '',
+    "ServiciosJson" TEXT NOT NULL,
+    "SaldoPendienteAnulado" TEXT NOT NULL,
+    "FechaHoraCancelacionUtc" TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS "Turnos" (
     "IdTurno" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -336,7 +363,11 @@ CREATE INDEX IF NOT EXISTS "IX_CajaAuditoria_IdsCajaAfectadasJson_FechaUtc" ON "
 CREATE INDEX IF NOT EXISTS "IX_TurnosMovimientos_IdCaja_FechaMovimiento_IdTurnoMovimientos" ON "TurnosMovimientos"("IdCaja", "FechaMovimiento", "IdTurnoMovimientos");
 CREATE INDEX IF NOT EXISTS "IX_GastosCaja_idCaja" ON "GastosCaja"("idCaja");
 CREATE INDEX IF NOT EXISTS "IX_valesOperarios_idCaja" ON "ValesOperarios"("idCaja");
-CREATE INDEX IF NOT EXISTS "GastosCaja_idCaja" ON "GastosCaja"("idCaja");
+CREATE INDEX IF NOT EXISTS "IX_ServicioCancelaciones_FechaHoraCancelacionUtc_Id" ON "ServicioCancelaciones"("FechaHoraCancelacionUtc", "Id");
+CREATE UNIQUE INDEX IF NOT EXISTS "IX_TurnoCancelaciones_IdTurno" ON "TurnoCancelaciones"("IdTurno");
+CREATE INDEX IF NOT EXISTS "IX_TurnoCancelaciones_FechaHoraCancelacionUtc_Id" ON "TurnoCancelaciones"("FechaHoraCancelacionUtc", "Id");
+CREATE UNIQUE INDEX IF NOT EXISTS "IX_PlantillasWhatsAppManual_Tipo" ON "PlantillasWhatsAppManual"("Tipo");
+CREATE UNIQUE INDEX IF NOT EXISTS "UX_OperarioComisiones_Operario_DiaSemana" ON "OperarioComisiones"("idOperario", "DiaSemana");
 CREATE UNIQUE INDEX IF NOT EXISTS "IX_ComprobantesRetiro_Codigo" ON "ComprobantesRetiro"("Codigo");
 CREATE UNIQUE INDEX IF NOT EXISTS "IX_EmailNotifications_IdTurno" ON "EmailNotifications"("IdTurno");
 CREATE UNIQUE INDEX IF NOT EXISTS "IX_Facturas_IdTurno" ON "Facturas"("IdTurno");
@@ -355,12 +386,12 @@ CREATE INDEX IF NOT EXISTS "RegistroPropinasOperarios_idOperario" ON "RegistroPr
 CREATE INDEX IF NOT EXISTS "TurnoServicios_IdTurno" ON "TurnoServicios"("IdTurno");
 CREATE INDEX IF NOT EXISTS "TurnosMovimientos_IdFormaPago" ON "TurnosMovimientos"("IdFormaPago");
 CREATE INDEX IF NOT EXISTS "TurnosMovimientos_IdTurno" ON "TurnosMovimientos"("IdTurno");
+CREATE INDEX IF NOT EXISTS "IX_Turnos_PlacaUpper_FechaHoraIngreso_IdTurno" ON "Turnos"(upper("Placa"), "FechaHoraIngreso" DESC, "IdTurno" DESC);
 CREATE INDEX IF NOT EXISTS "Turnos_IdTipoVehiculo" ON "Turnos"("IdTipoVehiculo");
 CREATE INDEX IF NOT EXISTS "Turnos_idCajaDiaria" ON "Turnos"("idCajaDiaria");
 CREATE INDEX IF NOT EXISTS "Turnos_idClienteCredito" ON "Turnos"("idClienteCredito");
 CREATE INDEX IF NOT EXISTS "Turnos_idOperario" ON "Turnos"("idOperario");
 CREATE INDEX IF NOT EXISTS "Usuarios_PerfilId" ON "Usuarios"("PerfilId");
-CREATE INDEX IF NOT EXISTS "ValesOperarios_idCaja" ON "ValesOperarios"("idCaja");
 CREATE INDEX IF NOT EXISTS "ValesOperarios_idOperario" ON "ValesOperarios"("idOperario");
 
 COMMIT;

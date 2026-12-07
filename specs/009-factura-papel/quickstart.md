@@ -375,3 +375,53 @@ completo en VM limpia; las evidencias siguientes corresponden a versiones previa
 	`3EF70EA6638007031A1359D465F4826DC1B821ECB33176B19938E3F4C98E5E9C`.
 	Hosting permanece Kestrel/run-api.ps1, tarea CarWashApi en Programador de
 	tareas, SYSTEM/al iniciar, puerto5197. No se agrega IIS ni Windows Service.
+
+## Catalogos Iniciales Opcionales 2026-12-06
+
+- En la base local `CarWash.db`, consultada en modo ReadOnly/query_only, se
+	encontraron 1 perfil, 6 tipos de vehiculo, 12 servicios y 4 formas de pago.
+	`Modulos` y `PerfilModulo` no contenian filas; no se inventaron permisos.
+- `docs/database/carwash-sqlite-seed.sql` incorpora solo esos catalogos,
+	conservando sus identificadores. No copia precios, usuarios, personas,
+	turnos, caja, facturas, datos de empresa ni configuracion fiscal. El esquema
+	vacio sigue disponible por separado.
+- `docs/database/carwash-sqlite.sql` incluye el indice de placa y ya no crea
+	los dos indices redundantes de caja en bases nuevas.
+- Verificacion aislada: pruebas
+	`FinalVersionedSqliteSchemaCreatesAndRepeatsWithoutBootstrapChangesOrSeeds`
+	y `OptionalSqliteSeedLoadsOnlyReferenceCatalogsAndCanBeRepeated`: 2/2
+	aprobadas. Se comprobaron repeticion, filas permitidas, ausencia de datos
+	operativos/precios y `integrity_check=ok`; no se escribio en la base local.
+- Los precios deben configurarse en Administracion antes de iniciar turnos.
+	El instalador crea el usuario inicial sin clave predeterminada. No se verifico
+	SQL Server ni se cambio la base instalada.
+
+## Script Completo De Nuevo Negocio - Validacion Final 2026-12-06
+
+- Regenerado `docs/database/carwash-sqlite-nuevo-negocio.sql` desde el DDL y la
+	semilla actuales: crea 38 tablas y 38 indices, incluye `FormaPago` y ejecuta
+	esquema/catalogos dentro de una sola transaccion.
+- Pruebas dirigidas `FinalVersionedSqliteSchemaCreatesAndRepeatsWithoutBootstrapChangesOrSeeds`
+	y `OptionalSqliteSeedLoadsOnlyReferenceCatalogsAndCanBeRepeated`: 2/2 aprobadas.
+	La segunda ejecuta el script completo dos veces en SQLite temporal y verifica
+	38 tablas, 38 indices, catalogos esperados, ausencia de datos operativos y
+	`integrity_check=ok`.
+- Comando ejecutado:
+	`dotnet test D:\WorkGitHub\CarWashApi.Tests\Carwash.API.Tests.csproj --filter "FullyQualifiedName~FinalVersionedSqliteSchemaCreatesAndRepeatsWithoutBootstrapChangesOrSeeds|FullyQualifiedName~OptionalSqliteSeedLoadsOnlyReferenceCatalogsAndCanBeRepeated" --no-restore`.
+- La compilacion mostro advertencias CA1416/xUnit preexistentes en otras pruebas;
+	no hubo errores ni fallos. Ninguna base operativa fue abierta o modificada.
+- Para iniciar el negocio, ejecutar el archivo completo solo sobre una base
+	nueva/vacia. No ejecutar el DDL en una base existente.
+
+## Usuario Inicial Master - 2026-12-06
+
+- El instalador sugiere `master` en el campo de usuario inicial; el campo sigue
+	editable y la contrasena se solicita/confirmar durante la instalacion. No se
+	incluye ninguna contrasena predeterminada en SQL ni en el instalador.
+- Inno Setup 6.7.3 compilo el instalador actualizado a una carpeta temporal; el
+	ejecutable temporal se elimino y no se sobrescribio el paquete distribuible.
+- `Installer/test.ps1 -VerifyPayload` aprobado con Windows PowerShell 5.1:
+	validaciones aisladas, creacion de usuario por sembrador y autenticacion API
+	temporal como `master`; tareas/firewall simulados, sin instalacion operativa.
+- El perfil Administrador ya se incluye en el catalogo SQL. El usuario real solo
+	se crea mediante el instalador y recibe la contrasena que define el operador.
