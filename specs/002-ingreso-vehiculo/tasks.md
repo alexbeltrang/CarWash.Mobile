@@ -23,6 +23,15 @@
 - [x] T018 Conservar el formulario y mostrar errores específicos ante caja cerrada o conflicto de edición.
 - [x] T019 Validar pruebas JVM, instrumentadas, build y lint; actualizar evidencia documental.
 
+## Registro móvil atómico e idempotente
+
+- [x] T020 Especificar el comando único de creación, asignación server-side del consecutivo, idempotencia, recuperación y errores en contrato API.
+- [x] T021 Implementar en API la creación transaccional del consecutivo, turno, servicios, revisión y auditoría, conservando las rutas legacy de escritorio.
+- [x] T022 Agregar pruebas API de creación completa, replay idempotente, conflicto por contenido distinto y rollback ante fallo.
+- [x] T023 Cambiar Android al comando único; persistir solo el identificador de operación y consultar su resultado ante respuesta incierta.
+- [x] T024 Agregar pruebas JVM de request, confirmación por operación, estado incierto y ausencia de reintento automático.
+- [x] T025 Actualizar README, contrato y evidencia; validar tests/build/lint Android y tests/build API.
+
 ## Evidencia
 
 - OpenAPI y tres lecturas de catalogos/caja respondieron 200 en localhost:5197.
@@ -62,3 +71,10 @@
 - Móvil: `:app:testDebugUnitTest`: 139 pruebas, 0 fallos.
 - Móvil: `:app:assembleDebug :app:lintDebug :app:connectedDebugAndroidTest`: BUILD SUCCESSFUL; 73 resultados instrumentados en `25100RA69G` (Android 16), 1 omitido y 0 fallidos.
 - Las pruebas API usan SQLite temporal y las pruebas móviles no escriben datos reales. No se reinició la API externa ni se ejecutó una actualización real de turnos.
+- API: `dotnet test Carwash.API.Tests.csproj --filter "FullyQualifiedName~IngresoMovilAtomicoTests" --no-restore`: 4 pruebas, 0 fallos.
+- API: `dotnet build Carwash.API.csproj --no-restore`: compilación correcta, 0 errores y 0 advertencias.
+- Android: `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug`: BUILD SUCCESSFUL; 148 pruebas JVM aprobadas.
+- Teléfono físico `25100RA69G` (Android 17/API 37): `:app:connectedDebugAndroidTest` se ejecutó, pero 73 pruebas fallaron antes de sus verificaciones por `NoSuchMethodException: android.hardware.input.InputManager.getInstance` en Espresso. La validación instrumentada queda bloqueada por incompatibilidad del runner con el sistema del teléfono; no se atribuye a un fallo funcional del ingreso.
+- Runner actualizado en `app/build.gradle.kts`: Espresso 3.7.0, AndroidX Test JUnit 1.3.0 y runner 1.7.0. Espresso 3.7.0 elimina el acceso reflectivo a `InputManager.getInstance`, causa del bloqueo anterior.
+- `:app:connectedDebugAndroidTest`: BUILD SUCCESSFUL en `25100RA69G` (Android 17/API 37), 73 pruebas reportadas, 1 omitida, 0 fallidas.
+- `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug`: BUILD SUCCESSFUL después de actualizar el runner.

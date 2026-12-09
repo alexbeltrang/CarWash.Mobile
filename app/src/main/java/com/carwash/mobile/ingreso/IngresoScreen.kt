@@ -132,12 +132,7 @@ fun IngresoScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    if (com.carwash.mobile.empresa.LocalEmpresa.current != null) {
-                        com.carwash.mobile.empresa.EmpresaHeader(stringResource(R.string.ingreso_title))
-                    } else Column {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.ingreso_title), style = MaterialTheme.typography.bodyMedium)
-                    }
+                    com.carwash.mobile.empresa.EmpresaHeader(stringResource(R.string.ingreso_title))
                 },
                 actions = {
                     if (onOpenVehicles != null) {
@@ -352,9 +347,25 @@ fun IngresoScreen(
         AlertDialog(
             onDismissRequest = { showClear = false },
             title = { Text(stringResource(R.string.clear_title)) },
-            text = { Text(if (state.reviewRequired) stringResource(R.string.clear_review_body, state.pendingNumber)
-                else stringResource(R.string.clear_body)) },
-            confirmButton = { TextButton(onClick = { model.clear(); showClear = false }) { Text(stringResource(R.string.clear_confirm)) } },
+            text = {
+                Text(when {
+                    state.pendingOperationId != null -> stringResource(R.string.clear_operation_body)
+                    state.reviewRequired -> stringResource(R.string.clear_review_body, state.pendingNumber)
+                    else -> stringResource(R.string.clear_body)
+                })
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.pendingOperationId != null && state.connected && state.form.errors().isEmpty()) {
+                        TextButton(onClick = { model.retryPendingRegistration(); showClear = false }) {
+                            Text(stringResource(R.string.retry_registration))
+                        }
+                    }
+                    TextButton(onClick = { model.clear(); showClear = false }) {
+                        Text(stringResource(R.string.clear_confirm))
+                    }
+                }
+            },
             dismissButton = { TextButton(onClick = { showClear = false }) { Text(stringResource(R.string.keep_editing)) } },
         )
     }
@@ -447,6 +458,7 @@ private fun NoticeBanner(notice: Notice) {
         NoticeKind.SAVED -> R.string.saved_ingreso
         NoticeKind.SAVE_FAILED -> R.string.save_failed
         NoticeKind.REVIEW_REQUIRED -> R.string.review_required
+        NoticeKind.OPERATION_PENDING -> R.string.operation_pending
         NoticeKind.UPDATE_CONFLICT -> R.string.update_conflict
         NoticeKind.IN_PROCESS -> R.string.in_process_loaded
         NoticeKind.UPDATED -> R.string.updated_ingreso
@@ -461,10 +473,9 @@ private fun NoticeBanner(notice: Notice) {
             Text(stringResource(message, notice.detail), color = foreground, style = MaterialTheme.typography.bodyMedium)
             notice.failureCode?.let { code ->
                 val stageLabel = when (notice.registrationStage) {
-                    RegistrationStage.DAILY -> R.string.registration_stage_daily
+                    RegistrationStage.DAILY, RegistrationStage.OPERATION, null -> R.string.registration_stage_confirmation
                     RegistrationStage.TURN -> R.string.registration_stage_turn
                     RegistrationStage.SERVICES -> R.string.registration_stage_services
-                    null -> R.string.registration_stage_confirmation
                 }
                 Text(
                     stringResource(R.string.registration_failure_detail, stringResource(stageLabel), code),

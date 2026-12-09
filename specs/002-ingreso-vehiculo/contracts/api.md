@@ -33,28 +33,37 @@ Confirmar una lectura no inicia la secuencia de escrituras.
   devuelve `X-Server-Date: yyyy-MM-dd`; el móvil debe usar esa fecha para el
   consecutivo y `fechaHoraIngreso`, evitando diferencias de zona horaria.
 
-## Escrituras existentes
+## Registro nuevo desde Android
 
-1. Reconsultar caja; si no existe no escribir.
-2. Consultar el consecutivo del día operativo del servidor, no el día local del
-   dispositivo, usando `X-Server-Date` de la consulta sin `fecha`.
-3. Sin fila: POST `/api/TurnosDiarios/RegistrarTurnoDiario` con
-   {id:0, fecha: fecha local a medianoche, consecutivo:1}; devuelve 201 y entidad.
-4. Con fila: PUT `/api/TurnosDiarios/ActualizarTurnoDiario/{id}` con id, fecha
-   del dia y consecutivo+1; devuelve 204.
-5. POST `/api/Turnos/RegistrarTurno` con numeroTurno T-yyyyMMdd-NNN,
-   nombreCliente, numeroCelular, correoElectronico opcional, placa, fechaHoraIngreso local ISO, marca,
-   numeroOrden, valor, valorBaseComision, observaciones, idTipoVehiculo,
-   idCajaDiaria, pagado=false, estado=false y operadorOcupado=false.
-   Devuelve 201 y objeto {idTurno, numeroTurno, ...}.
-  numeroOrden siempre es la cadena "0": el formulario no lo muestra ni lo exige.
-  Se mantiene el tipo y nombre del contrato, sin cambios en API o base por esta
-  simplificacion solicitada el 2026-10-28.
-6. Por servicio POST `/api/TurnoServicios/RegistrarTurnoServicio` con
-   {idServicios, idTurno, isDeleted:false}; devuelve 201.
+- Reconsultar `GET /api/CajaDiaria/getCajaActiva`; si no hay caja activa, no escribir.
+- Enviar una sola solicitud autenticada a
+  `POST /api/Turnos/RegistrarIngresoMovil`:
+  `idOperacion` (GUID estable), `confirmar`, `idCaja`, `nombreCliente`,
+  `numeroCelular`, `correoElectronico`, `placa`, `marca`, `valor`,
+  `valorBaseComision`, `observaciones`, `idTipoVehiculo` e `idServicios`.
+- No enviar consecutivo, número de turno, fecha de ingreso ni número de orden.
+  La API usa fecha/hora operativa del servidor, asigna el consecutivo y conserva
+  `numeroOrden="0"` como en el formulario móvil actual.
+- Respuesta 201: `CajaResultadoOperacion`, con `idOperacion`, `httpStatus`,
+  `resultado.idTurno`, `resultado.numeroTurno`, revisiones y fecha UTC de confirmación.
+  Incluye `Location` al turno creado.
+- La API valida caja abierta, tipo activo, servicios vigentes configurados para
+  el tipo y valores no negativos. Consecutivo, turno, servicios, revisión de caja,
+  operación idempotente y auditoría se confirman juntos en una transacción.
+- Repetir el mismo `idOperacion` con el mismo contenido devuelve el resultado
+  original. Reutilizarlo con contenido distinto responde 409 `IDEMPOTENCY_CONFLICT`.
+- Ante respuesta de escritura incierta, Android consulta
+  `GET /api/CajaDiaria/operaciones/{idOperacion}`. Si no obtiene confirmación,
+  conserva el marcador local y no reintenta automáticamente. Si el formulario
+  sigue en memoria, el usuario puede solicitar un reintento explícito con el mismo
+  `idOperacion`; al iniciar la app, primero se consulta la operación y el marcador
+  no se elimina hasta confirmar el resultado o una revisión explícita.
+- Las rutas antiguas `TurnosDiarios/RegistrarTurnoDiario`,
+  `TurnosDiarios/ActualizarTurnoDiario`, `Turnos/RegistrarTurno` y
+  `TurnoServicios/RegistrarTurnoServicio` se mantienen para compatibilidad con
+  el escritorio; Android ya no las usa para registrar ingresos nuevos.
 
-Importes JSON numericos decimales, no cadenas con formato monetario.
-El registro solo es completo despues de todos los pasos.
+Importes JSON son números decimales, no cadenas con formato monetario.
 
 ## Notificación de email
 
@@ -111,17 +120,16 @@ solo de error/incompleto cuando hay fallo real; no esconder errores del servidor
 
 ## Riesgos heredados y seguridad
 
-- El registro nuevo (escrituras existentes 1-6) no tiene transacción ni
-  idempotencia entre solicitudes; pueden quedar consecutivos consumidos, turnos
-  parciales o duplicados por clientes concurrentes.
-- No reintentar automáticamente el registro nuevo ni borrar datos como compensación.
-  Ante fallo posterior a inicio de escritura, bloquear envio hasta revision por
-  el usuario y limpieza explicita; guardar marcador local para reinicio del proceso.
+- El flujo móvil nuevo es atómico e idempotente; los clientes de escritorio que
+  continúan usando las rutas legacy conservan su secuencia de solicitudes existente.
+- No reintentar automáticamente el registro móvil ni borrar datos como compensación.
+  Ante fallo posterior a inicio de escritura, consultar la operación, bloquear
+  el envío hasta confirmación/revisión explícita y guardar solo el ID de operación.
 - No seguir redirecciones HTTP: el servidor debe responder directamente en la URL configurada.
 - Guardados de pruebas solo en servidor simulado. No escribir en base real.
 - HTTP local no cifra datos personales. Usar solo red privada confiable.
-  La actualización auditada de turnos en proceso es atómica e idempotente por
-  `idOperacion`; el registro nuevo conserva las limitaciones heredadas.
+  La actualización auditada de turnos en proceso y el registro móvil nuevo son
+  atómicos e idempotentes por `idOperacion`.
 
 ## Red
 

@@ -74,7 +74,8 @@ class IngresoViewModelTest {
     @Test
     fun expiredSessionBeforeWriteRequiresLoginButAfterWritePreservesReview() = runTest(dispatcher) {
         val source = FakeRepository()
-        val model = model(source)
+        val settings = MemorySettings()
+        val model = IngresoViewModel(settings) { source }
         runCurrent()
         fill(model)
         source.sessionRequiredOnSave = true
@@ -91,9 +92,10 @@ class IngresoViewModelTest {
         source.sessionRequiredAfterWrite = true
         model.save()
         runCurrent()
-        assertEquals(NoticeKind.REVIEW_REQUIRED, model.state.notice?.kind)
+        assertEquals(NoticeKind.OPERATION_PENDING, model.state.notice?.kind)
         assertTrue(model.state.reviewRequired)
-        assertEquals("T-20261028-001", model.state.pendingNumber)
+        assertNotNull(model.state.pendingOperationId)
+        assertEquals(model.state.pendingOperationId, settings.pendingOperationId)
         assertFalse(model.state.connected)
         assertEquals(1, source.calls)
     }
@@ -272,6 +274,45 @@ class IngresoViewModelTest {
         restarted.clear()
         assertFalse(restarted.state.reviewRequired)
         assertNull(settings.pendingTurn)
+        assertNull(settings.pendingOperationId)
+    }
+
+    @Test
+    fun explicitRetryReusesPersistedOperationId() = runTest(dispatcher) {
+        val source = FakeRepository().apply { failAfterWrite = true }
+        val settings = MemorySettings()
+        val model = IngresoViewModel(settings) { source }
+        runCurrent()
+        fill(model)
+        model.save()
+        runCurrent()
+
+        val operationId = settings.pendingOperationId
+        assertNotNull(operationId)
+        assertTrue(model.state.reviewRequired)
+        source.failAfterWrite = false
+        model.retryPendingRegistration()
+        runCurrent()
+
+        assertEquals(listOf(operationId, operationId), source.operationIds)
+        assertEquals(2, source.calls)
+        assertNull(settings.pendingOperationId)
+        assertFalse(model.state.reviewRequired)
+        assertEquals(NoticeKind.SAVED, model.state.notice?.kind)
+    }
+
+    @Test
+    fun startupConfirmsPersistedOperationBeforeUnlockingForm() = runTest(dispatcher) {
+        val operationId = "00000000-0000-0000-0000-000000000001"
+        val settings = MemorySettings().apply { pendingOperationId = operationId }
+        val source = FakeRepository().apply { recoveredRegistration = SavedTurn(9, "T-9") }
+        val model = IngresoViewModel(settings) { source }
+        runCurrent()
+
+        assertEquals(1, source.statusLookups)
+        assertNull(settings.pendingOperationId)
+        assertFalse(model.state.reviewRequired)
+        assertEquals(NoticeKind.SAVED, model.state.notice?.kind)
     }
 
     @Test
@@ -808,6 +849,7 @@ class IngresoViewModelTest {
         override var serverUrl = "http://10.0.2.2:5197/"
         override var backupUrl = ""
         override var pendingTurn: String? = null
+        override var pendingOperationId: String? = null
         override var whatsAppCountryCode = "+57"
     }
 
@@ -819,9 +861,12 @@ class IngresoViewModelTest {
         var sessionRequiredOnSave = false
         var sessionRequiredAfterWrite = false
         var failAfterWrite = false
+        val operationIds = mutableListOf<String>()
         var saveGate: CompletableDeferred<Unit>? = null
         var lookupGate: CompletableDeferred<PlateLookup>? = null
         var lookupResult = PlateLookup(null, emptyList())
+        var recoveredRegistration: SavedTurn? = null
+        var statusLookups = 0
         var updatedId: Int? = null
         var updatedForm: IngresoForm? = null
         var updatedCashId: Int? = null
@@ -889,13 +934,23 @@ class IngresoViewModelTest {
             return lookupGate?.await() ?: lookupResult
         }
 
-        override suspend fun register(form: IngresoForm, beforeWrite: (String) -> Unit): SavedTurn {
+        override suspend fun findRegistration(operationId: String): SavedTurn? {
+            statusLookups++
+            return recoveredRegistration
+        }
+
+        override suspend fun register(form: IngresoForm, operationId: String, beforeWrite: (String) -> Unit): SavedTurn {
             if (sessionRequiredOnSave) throw RegistrationException(false, null, IngresoSessionRequiredException())
             calls++
-            beforeWrite("T-20261028-001")
-            if (sessionRequiredAfterWrite) throw RegistrationException(true, "T-20261028-001", IngresoSessionRequiredException())
+            operationIds += operationId
+            beforeWrite(operationId)
+            if (sessionRequiredAfterWrite) throw RegistrationException(
+                true, null, IngresoSessionRequiredException(), RegistrationStage.OPERATION, operationId,
+            )
             saveGate?.await()
-            if (failAfterWrite) throw RegistrationException(true, "T-20261028-001", IOException())
+            if (failAfterWrite) throw RegistrationException(
+                true, null, IOException(), RegistrationStage.OPERATION, operationId,
+            )
             return SavedTurn(1, "T-20261028-001")
         }
 

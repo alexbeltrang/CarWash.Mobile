@@ -49,6 +49,18 @@ T001 -> T002 -> T003 -> US1/US2/US3 -> T010 -> T011 -> T012.
 Sin delegacion. Clientes independientes tras contrato; cambios de impresion se
 validan antes de comunicaciones. MVP ficha empresarial no sustituye alcance completo.
 
+## Revision de identidad movil (2026-12-09)
+
+- [x] T015 Actualizar los encabezados autenticados para mostrar NombreComercial
+  en ingreso, vehículos, ventas, retiro y captura; mostrar CarWash solo tras
+  confirmar empresa ausente y mantener solo el titulo de pantalla ante errores
+  de consulta. Agregar pruebas JVM y Compose.
+
+Evidencia T015 (2026-12-09): EmpresaTest 4/4 aprobadas; MainActivityTest en
+25100RA69G (Android 17/API 37) 30/30 aprobadas; assembleDebug y lintDebug
+correctos. Se verifico nombre comercial, respuesta 204, error de lectura y
+fallback de software.
+
 ## Implementation Strategy
 
 Pruebas acotadas antes del codigo; incrementar API, escritorio, Android y

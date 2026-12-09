@@ -56,6 +56,7 @@ import com.carwash.mobile.retiro.RetiroError
 import com.carwash.mobile.empresa.ApiEmpresaRepository
 import com.carwash.mobile.empresa.EmpresaViewModel
 import com.carwash.mobile.empresa.LocalEmpresa
+import com.carwash.mobile.empresa.LocalEmpresaIdentityResolved
 import com.carwash.mobile.empresa.LocalEmpresaRefresh
 
 class MainActivity : ComponentActivity() {
@@ -158,7 +159,11 @@ class MainActivity : ComponentActivity() {
                         destination = AppDestination.INGRESO
                         login.logout()
                     }
-                    CompositionLocalProvider(LocalEmpresa provides company.empresa, LocalEmpresaRefresh provides company::refresh) {
+                    CompositionLocalProvider(
+                        LocalEmpresa provides company.empresa,
+                        LocalEmpresaIdentityResolved provides company.identityResolved,
+                        LocalEmpresaRefresh provides company::refresh,
+                    ) {
                     AppNavigation(session.isAdmin, destination, onDestination = { target ->
                         login.checkSessionExpiry()
                         if (login.state.session != null) destination = target

@@ -73,6 +73,7 @@ data class InProcessUpdate(
 data class CajaOperationResult(
     val idOperacion: String?,
     val httpStatus: Int,
+    val resultado: MobileIntakeResult? = null,
 )
 
 data class PlateLookup(
@@ -81,6 +82,22 @@ data class PlateLookup(
     val inProcess: InProcessTurn? = null,
 )
 data class DailyTurn(val id: Int = 0, val fecha: String, val consecutivo: Int)
+data class MobileIntakeRequest(
+    val idOperacion: String,
+    val confirmar: Boolean,
+    val idCaja: Int,
+    val placa: String,
+    val nombreCliente: String,
+    val numeroCelular: String,
+    val correoElectronico: String,
+    val marca: String,
+    val observaciones: String,
+    val idTipoVehiculo: Int,
+    val valor: BigDecimal,
+    val valorBaseComision: BigDecimal,
+    val idServicios: List<Int>,
+)
+data class MobileIntakeResult(val idTurno: Int, val numeroTurno: String?)
 data class SavedTurn(
     val idTurno: Int,
     val numeroTurno: String?,

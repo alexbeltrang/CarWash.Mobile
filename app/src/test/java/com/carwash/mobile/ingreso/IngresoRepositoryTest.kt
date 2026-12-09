@@ -11,11 +11,11 @@ import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.math.BigDecimal
-import java.time.LocalDateTime
 
 class IngresoRepositoryTest {
     private lateinit var server: MockWebServer
     private lateinit var repository: ApiIngresoRepository
+    private val operationId = "00000000-0000-0000-0000-000000000001"
     private val valid = IngresoForm(
         plate = " abc123 ",
         email = "cliente@example.com",
@@ -30,7 +30,7 @@ class IngresoRepositoryTest {
         server.start()
         val api = Retrofit.Builder().baseUrl(server.url("/"))
             .addConverterFactory(GsonConverterFactory.create()).build().create(CarWashApi::class.java)
-        repository = ApiIngresoRepository(api) { LocalDateTime.of(2026, 10, 28, 10, 30) }
+        repository = ApiIngresoRepository(api)
     }
 
     @After
@@ -46,7 +46,7 @@ class IngresoRepositoryTest {
         repeat(3) { assertEquals("Bearer test-token", server.takeRequest().getHeader("Authorization")) }
         respond(404, "")
         try {
-            authenticated.register(valid) { fail("No write expected") }
+            authenticated.register(valid, operationId) { fail("No write expected") }
             fail("Expected closed cash")
         } catch (_: CashClosedException) {
             val request = server.takeRequest()
@@ -236,7 +236,7 @@ class IngresoRepositoryTest {
         respond(404, "")
         var notified = false
         try {
-            repository.register(valid) { notified = true }
+            repository.register(valid, operationId) { notified = true }
             fail("Expected closed cash")
         } catch (_: CashClosedException) {
             assertFalse(notified)
@@ -250,7 +250,7 @@ class IngresoRepositoryTest {
         respond(503, "PRIVATE_RESPONSE_BODY")
         var notified = false
         try {
-            repository.register(valid) { notified = true }
+            repository.register(valid, operationId) { notified = true }
             fail("Expected cash query failure")
         } catch (failure: RegistrationException) {
             assertFalse(failure.uncertain)
@@ -269,7 +269,7 @@ class IngresoRepositoryTest {
         respond(200, """{"idCaja":30,"estado":false,"enRevision":true}""")
         var notified = false
         try {
-            repository.register(valid) { notified = true }
+            repository.register(valid, operationId) { notified = true }
             fail("Expected nonoperational cash")
         } catch (_: CashClosedException) {
             assertFalse(notified)
@@ -279,173 +279,83 @@ class IngresoRepositoryTest {
     }
 
     @Test
-    fun createsDailyTurnAndAssociatesEveryService() = runTest {
+    fun registersAllServicesWithOneIdempotentRequest() = runTest {
         respond(200, """{"idCaja":30,"estado":true}""")
-        respond(200, "[]")
-        respond(201, """{"id":5,"fecha":"2026-10-28T00:00:00","consecutivo":1}""")
-        respond(201, """{"idTurno":123,"numeroTurno":"T-20261028-001"}""")
-        respond(201, "{}")
-        respond(201, "{}")
-       var pending: String? = null
-        val saved = repository.register(valid) { pending = it }
-        assertEquals(123, saved.idTurno)
-        assertEquals("T-20261028-001", pending)
-        val requests = List(6) { server.takeRequest() }
-        assertEquals("POST", requests[2].method)
-        val payload = com.google.gson.JsonParser.parseString(requests[3].body.readUtf8()).asJsonObject
+        respond(200, """{"idOperacion":"$operationId","httpStatus":200,"resultado":{"idTurno":123,"numeroTurno":"T-20261028-001"}}""")
+        var persistedOperation: String? = null
+        val saved = repository.register(valid, operationId) { persistedOperation = it }
+
+        assertEquals(SavedTurn(123, "T-20261028-001"), saved)
+        assertEquals(operationId, persistedOperation)
+        val requests = List(2) { server.takeRequest() }
+        assertEquals("GET", requests[0].method)
+        assertEquals("POST", requests[1].method)
+        assertEquals("/api/Turnos/RegistrarIngresoMovil", requests[1].path)
+        val payload = com.google.gson.JsonParser.parseString(requests[1].body.readUtf8()).asJsonObject
+        assertEquals(operationId, payload["idOperacion"].asString)
+        assertTrue(payload["confirmar"].asBoolean)
         assertEquals("ABC123", payload["placa"].asString)
-        assertTrue(payload["numeroOrden"].asJsonPrimitive.isString)
-        assertEquals("0", payload["numeroOrden"].asString)
         assertEquals(BigDecimal("30000.50"), payload["valor"].asBigDecimal)
-        assertEquals(30, payload["idCajaDiaria"].asInt)
-        assertFalse(payload["pagado"].asBoolean)
-        assertEquals(listOf(1, 2), requests.drop(4).take(2).map {
-            com.google.gson.JsonParser.parseString(it.body.readUtf8()).asJsonObject["idServicios"].asInt
-        })
+        assertEquals(30, payload["idCaja"].asInt)
+        assertEquals(listOf(1, 2), payload["idServicios"].asJsonArray.map { it.asInt })
     }
 
     @Test
-    fun usesServerOperationalDateInsteadOfDeviceDate() = runTest {
+    fun confirmsOperationAfterLostResponseWithoutRepeatingPost() = runTest {
         respond(200, """{"idCaja":30,"estado":true}""")
-        server.enqueue(MockResponse().setResponseCode(200)
-            .setHeader("Content-Type", "application/json")
-            .setHeader("X-Server-Date", "2026-10-27")
-            .setBody("[]"))
-        respond(201, """{"id":5,"fecha":"2026-10-27T00:00:00","consecutivo":1}""")
-        respond(201, """{"idTurno":123,"numeroTurno":"T-20261027-001"}""")
-        respond(201, "{}")
+        respond(500, "PRIVATE_RESPONSE_BODY")
+        respond(200, """{"idOperacion":"$operationId","httpStatus":200,"resultado":{"idTurno":124,"numeroTurno":"T-20261028-001"}}""")
 
-        repository.register(valid.copy(serviceIds = setOf(1))) { }
-
-        server.takeRequest()
-        server.takeRequest()
-        val dailyRequest = server.takeRequest()
-        assertEquals("POST", dailyRequest.method)
-        val daily = com.google.gson.JsonParser.parseString(dailyRequest.body.readUtf8()).asJsonObject
-        assertEquals("2026-10-27T00:00", daily["fecha"].asString)
-        assertEquals(1, daily["consecutivo"].asInt)
+        assertEquals(SavedTurn(124, "T-20261028-001"), repository.register(valid, operationId) {})
+        val requests = List(3) { server.takeRequest() }
+        assertEquals("/api/Turnos/RegistrarIngresoMovil", requests[1].path)
+        assertEquals("GET", requests[2].method)
+        assertEquals("/api/CajaDiaria/operaciones/$operationId", requests[2].path)
+        assertEquals(1, requests.count { it.method == "POST" })
     }
 
     @Test
-    fun fullCreatedResponsesCompleteRegistration() = runTest {
+    fun keepsOperationIdWhenStatusCannotConfirmUncertainWrite() = runTest {
         respond(200, """{"idCaja":30,"estado":true}""")
-        respond(200, """[{"id":9,"fecha":"2026-10-28T00:00:00","consecutivo":7}]""")
-        respond(204, "")
-        server.enqueue(MockResponse().setResponseCode(201)
-            .setHeader("Content-Type", "application/json; charset=utf-8")
-            .setHeader("Location", "http://localhost:5197/api/Turnos/GetById?id=124")
-            .setBody("""{"idTurno":124,"numeroTurno":"T-20261028-008","nombreCliente":"","numeroCelular":"","placa":"ABC123","fechaHoraIngreso":"2026-10-28T10:30:00","fechaHoraFin":null,"marca":"","numeroOrden":"42","valor":30000.50,"valorBaseComision":0.0,"porcentajeComision":0.0,"valorComision":0.0,"pagado":false,"pagadoNomina":false,"observaciones":"","fechaHoraAsignacionOperario":null,"estado":false,"idTipoVehiculo":3,"idOperario":null,"operadorOcupado":false,"idCajaDiaria":30,"idClienteCredito":null}"""))
-        respond(201, """{"idTunoServicios":900,"idServicios":1,"idTurno":124,"isDeleted":false}""")
-        respond(201, """{"idTunoServicios":901,"idServicios":2,"idTurno":124,"isDeleted":false}""")
-        val saved = repository.register(valid) { }
-
-        assertEquals(SavedTurn(124, "T-20261028-008"), saved)
-        assertEquals(6, server.requestCount)
-    }
-
-    @Test
-    fun updatesExistingSequenceAndReportsPartialFailureWithoutRetry() = runTest {
-        respond(200, """{"idCaja":30,"estado":true}""")
-        respond(200, """[{"id":9,"fecha":"2026-10-28T00:00:00","consecutivo":7}]""")
-        respond(204, "")
-        respond(201, """{"idTurno":124,"numeroTurno":"T-20261028-008"}""")
-        respond(500, "Error")
+        respond(500, "PRIVATE_RESPONSE_BODY")
         respond(404, "")
+
         try {
-            repository.register(valid) { }
-            fail("Expected partial registration")
+            repository.register(valid, operationId) {}
+            fail("Expected uncertain registration")
         } catch (failure: RegistrationException) {
             assertTrue(failure.uncertain)
-            assertEquals("T-20261028-008", failure.turnNumber)
-            assertEquals(6, server.requestCount)
-            val requests = List(6) { server.takeRequest() }
-            assertEquals("PUT", requests[2].method)
-            assertEquals("/api/TurnosDiarios/ActualizarTurnoDiario/9", requests[2].path)
-            assertEquals("GET", requests.last().method)
-            assertEquals("/api/Turnos/EnProcesoPorPlaca?placa=ABC123", requests.last().path)
+            assertEquals(operationId, failure.operationId)
+            assertEquals(RegistrationStage.OPERATION, failure.stage)
+            assertFalse(failure.message.orEmpty().contains("PRIVATE_RESPONSE_BODY"))
         }
+        assertEquals(1, List(3) { server.takeRequest() }.count { it.method == "POST" })
     }
 
     @Test
-    fun confirmsCompleteRegistrationAfterFailedWriteResponseWithoutRepeatingWrites() = runTest {
-        enqueueUncertainRegistration()
-        respond(200, confirmedTurn().toString())
-        assertEquals(SavedTurn(124, "T-20261028-001"), repository.register(valid) { })
-        assertEquals(7, server.requestCount)
-        val requests = List(7) { server.takeRequest() }
-        assertEquals("GET", requests.last().method)
-        assertEquals("/api/Turnos/EnProcesoPorPlaca?placa=ABC123", requests.last().path)
-        assertEquals(1, requests.count { it.path == "/api/Turnos/RegistrarTurno" })
-        assertEquals(2, requests.count { it.path == "/api/TurnoServicios/RegistrarTurnoServicio" })
-        assertFalse(requests.any { it.path.orEmpty().contains("notificacion") })
-    }
-
-    @Test
-    fun reportsFailedWriteStageWithoutExposingResponseBody() = runTest {
-        for (stage in RegistrationStage.entries) {
-            respond(200, """{"idCaja":30,"estado":true}""")
-            respond(200, "[]")
-            if (stage != RegistrationStage.DAILY) {
-                respond(201, """{"id":5,"fecha":"2026-10-28T00:00:00","consecutivo":1}""")
-            }
-            if (stage == RegistrationStage.SERVICES) {
-                respond(201, """{"idTurno":124,"numeroTurno":"T-20261028-001"}""")
-            }
-            respond(500, "PRIVATE_RESPONSE_BODY")
-            respond(404, "")
-            try {
-                repository.register(valid) { }
-                fail("Expected uncertain registration")
-            } catch (failure: RegistrationException) {
-                assertTrue(failure.uncertain)
-                assertEquals(stage, failure.stage)
-                assertEquals(500, (failure.cause as retrofit2.HttpException).code())
-                assertFalse(failure.message.orEmpty().contains("PRIVATE_RESPONSE_BODY"))
-            }
-            repeat(stage.ordinal + 4) { server.takeRequest() }
-        }
-    }
-
-    @Test
-    fun doesNotConfirmPartialDifferentOrUnreadableRegistration() = runTest {
-        val confirmations = listOf(
-            confirmedTurn().apply { add("idServicios", com.google.gson.JsonParser.parseString("[1]")) }.toString(),
-            confirmedTurn().apply { addProperty("numeroTurno", "T-OTHER") }.toString(),
-            confirmedTurn().apply { addProperty("valor", 1) }.toString(),
-            confirmedTurn().apply { addProperty("numeroCelular", "+573111111111") }.toString(),
-            "invalid json",
-        )
-        for (confirmation in confirmations) {
-            enqueueUncertainRegistration()
-            respond(200, confirmation)
-            try {
-                repository.register(valid) { }
-                fail("Unconfirmed registration must remain uncertain")
-            } catch (failure: RegistrationException) {
-                assertTrue(failure.uncertain)
-                assertEquals("T-20261028-001", failure.turnNumber)
-                assertTrue(failure.cause is retrofit2.HttpException)
-            }
-            val requests = List(7) { server.takeRequest() }
-            assertEquals("GET", requests.last().method)
-            assertEquals(1, requests.count { it.path == "/api/Turnos/RegistrarTurno" })
-        }
-    }
-
-    private fun enqueueUncertainRegistration() {
+    fun knownClientErrorDoesNotTriggerStatusLookup() = runTest {
         respond(200, """{"idCaja":30,"estado":true}""")
-        respond(200, "[]")
-        respond(201, """{"id":5,"fecha":"2026-10-28T00:00:00","consecutivo":1}""")
-        respond(201, """{"idTurno":124,"numeroTurno":"T-20261028-001"}""")
-        respond(201, "{}")
-        respond(500, "Error after write")
+        respond(409, """{"code":"CAJA_CERRADA"}""")
+
+        try {
+            repository.register(valid, operationId) {}
+            fail("Expected closed cash")
+        } catch (failure: RegistrationException) {
+            assertFalse(failure.uncertain)
+            assertTrue(failure.cause is CashClosedException)
+            assertEquals(2, server.requestCount)
+        }
     }
 
-    private fun confirmedTurn() = com.google.gson.JsonParser.parseString(
-        """{"idTurno":124,"numeroTurno":"T-20261028-001","nombreCliente":"","numeroCelular":"",
-        "correoElectronico":"cliente@example.com","marca":"","observaciones":"","idTipoVehiculo":3,
-        "valor":30000.50,"valorBaseComision":0,"idServicios":[1,2]}""",
-    ).asJsonObject
+    @Test
+    fun operationLookupReturnsCommittedResultOrNotFound() = runTest {
+        respond(200, """{"idOperacion":"$operationId","httpStatus":200,"resultado":{"idTurno":124,"numeroTurno":"T-1"}}""")
+        assertEquals(SavedTurn(124, "T-1"), repository.findRegistration(operationId))
+        assertEquals("/api/CajaDiaria/operaciones/$operationId", server.takeRequest().path)
+
+        respond(404, "")
+        assertNull(repository.findRegistration(operationId))
+    }
 
     @Test
     fun configuredClientDoesNotFollowRedirects() = runTest {

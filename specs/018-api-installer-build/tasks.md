@@ -70,6 +70,22 @@ installations and network changes are simulated.
 - [X] T015 [US4] Document the port prompt, Wi-Fi profile side effect, local-subnet scope, and separate desktop connection URL in `D:\WorkGitHub\CarWash\Installer\README.md` and `specs/018-api-installer-build/quickstart.md`.
 - [X] T016 [US4] Build and run payload/configuration tests for both `Combined` and `ApiOnly`, verify the existing 5197 default and selected-port path, then record results in `specs/018-api-installer-build/quickstart.md`.
 
+## Phase 8: Uninstall Reliability
+
+**Purpose**: Avoid aborting cleanup when owned scheduled tasks are idle and
+preserve actionable diagnostics if cleanup fails.
+
+- [X] T017 Update `D:\WorkGitHub\CarWash\Installer\uninstall.ps1` to stop only
+  running owned tasks, retain a failure log, and show its path from
+  `D:\WorkGitHub\CarWash\Installer\CarWash.iss`; extend uninstall tests for
+  `Running`/`Ready` tasks and logged failures in
+  `D:\WorkGitHub\CarWash\Installer\test.ps1`.
+- [X] T018 Resolve a missing database path from installation-owned
+  `backup-settings.json` before the API configuration fallback in
+  `D:\WorkGitHub\CarWash\Installer\uninstall.ps1`; add a test with blank
+  installation metadata and an invalid API connection path in
+  `D:\WorkGitHub\CarWash\Installer\test.ps1`.
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -97,6 +113,8 @@ installations and network changes are simulated.
   depends on both variants being available.
 - T012 and T013 are sequential because the network rule consumes the validated
   port selected in T012; T014 and T015 depend on the implementation.
+- T017 depends on the existing uninstall validation in T009 and is verified
+  with isolated fixtures rather than an actual machine installation.
 
 ## Implementation Strategy
 

@@ -7,6 +7,8 @@
 
 Ficha unica Empresa en SQLite API, GET autenticado para clientes y PUT protegido
 por politica Administrador. Edicion WinForms solamente; Android consulta en memoria.
+Los encabezados autenticados usan NombreComercial; solo un GET 204 confirmado
+usa CarWash como fallback de software. Un error de red no se interpreta como ausencia.
 Logo PNG normalizado, limitado y compartido como base64. Snapshot JSON de texto
 y logo dentro de Texto del trabajo existente, con lectura compatible de texto legado.
 La impresora Windows dibuja logo y texto dentro del ancho actual de 60 mm

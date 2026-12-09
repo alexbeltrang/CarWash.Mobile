@@ -62,6 +62,8 @@ class ApiEmpresaRepository(session: Session) : EmpresaRepository {
 class EmpresaViewModel(private val repository: EmpresaRepository) : ViewModel() {
     var empresa by mutableStateOf<EmpresaDto?>(null)
         private set
+    var identityResolved by mutableStateOf(false)
+        private set
     var sessionRequired by mutableStateOf(false)
         private set
     private var request: Job? = null
@@ -73,14 +75,16 @@ class EmpresaViewModel(private val repository: EmpresaRepository) : ViewModel() 
                 val current = repository.get()
                 ensureActive()
                 empresa = current
+                identityResolved = true
                 sessionRequired = false
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 empresa = null
+                identityResolved = false
                 sessionRequired = (error as? EmpresaFailure)?.sessionRequired == true
             }
         }
     }
 
-    fun clear() { request?.cancel(); empresa = null; sessionRequired = false }
+    fun clear() { request?.cancel(); empresa = null; identityResolved = false; sessionRequired = false }
 }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.UUID
 
 interface ServerSettings {
     var serverUrl: String
@@ -18,6 +19,9 @@ interface ServerSettings {
         get() = ""
         set(_) {}
     var pendingTurn: String?
+    var pendingOperationId: String?
+        get() = null
+        set(_) {}
     var whatsAppCountryCode: String
         get() = "+57"
         set(_) {}
@@ -38,12 +42,16 @@ class AndroidServerSettings(context: Context, private val defaultUrl: String) : 
         get() = preferences.getString("pendingTurn", null)
         set(value) { check(preferences.edit().putString("pendingTurn", value).commit()) }
 
+    override var pendingOperationId: String?
+        get() = preferences.getString("pendingOperationId", null)
+        set(value) { check(preferences.edit().putString("pendingOperationId", value).commit()) }
+
     override var whatsAppCountryCode: String
         get() = preferences.getString("whatsAppCountryCode", "+57").orEmpty()
         set(value) { preferences.edit().putString("whatsAppCountryCode", value).apply() }
 }
 
-enum class NoticeKind { CONNECTION_FAILED, SESSION_REQUIRED, INVALID_SERVER, LOOKUP_FAILED, NOT_FOUND, CLOSED_CASH, INVALID_FORM, SAVED, SAVE_FAILED, REVIEW_REQUIRED, UPDATE_CONFLICT, IN_PROCESS, UPDATED }
+enum class NoticeKind { CONNECTION_FAILED, SESSION_REQUIRED, INVALID_SERVER, LOOKUP_FAILED, NOT_FOUND, CLOSED_CASH, INVALID_FORM, SAVED, SAVE_FAILED, REVIEW_REQUIRED, OPERATION_PENDING, UPDATE_CONFLICT, IN_PROCESS, UPDATED }
 data class Notice(
     val kind: NoticeKind,
     val detail: String = "",
@@ -63,6 +71,7 @@ data class IngresoState(
     val saving: Boolean = false,
     val reviewRequired: Boolean = false,
     val pendingNumber: String = "",
+    val pendingOperationId: String? = null,
     val catalog: Catalog = Catalog(emptyList(), emptyList(), null),
     val form: IngresoForm = IngresoForm(),
     val history: List<HistoryEntry> = emptyList(),
@@ -102,9 +111,14 @@ class IngresoViewModel(
             serverUrl = session?.baseUrl ?: settings.serverUrl,
             backupUrl = if (session == null) settings.backupUrl else "",
             whatsAppCountryCode = normalizeWhatsAppCountryCode(settings.whatsAppCountryCode) ?: "+57",
-            reviewRequired = settings.pendingTurn != null,
+            reviewRequired = settings.pendingTurn != null || settings.pendingOperationId != null,
             pendingNumber = settings.pendingTurn.orEmpty(),
-            notice = settings.pendingTurn?.let { Notice(NoticeKind.REVIEW_REQUIRED, it) },
+            pendingOperationId = settings.pendingOperationId,
+            notice = when {
+                settings.pendingOperationId != null -> Notice(NoticeKind.OPERATION_PENDING)
+                settings.pendingTurn != null -> Notice(NoticeKind.REVIEW_REQUIRED, settings.pendingTurn.orEmpty())
+                else -> null
+            },
         ),
     )
         private set
@@ -161,6 +175,30 @@ class IngresoViewModel(
                         settings.backupUrl = backup
                     }
                     state = state.copy(connected = true, loading = false, usingBackup = isBackup, catalog = catalog)
+                    settings.pendingOperationId?.let { operationId ->
+                        try {
+                            val saved = source.findRegistration(operationId)
+                            if (saved != null) {
+                                settings.pendingOperationId = null
+                                settings.pendingTurn = null
+                                state = state.copy(
+                                    form = IngresoForm(),
+                                    history = emptyList(),
+                                    searched = false,
+                                    reviewRequired = false,
+                                    pendingNumber = "",
+                                    pendingOperationId = null,
+                                    notice = Notice(NoticeKind.SAVED, saved.numeroTurno.orEmpty()),
+                                )
+                            } else {
+                                state = state.copy(notice = Notice(NoticeKind.OPERATION_PENDING))
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            state = state.copy(notice = Notice(NoticeKind.OPERATION_PENDING))
+                        }
+                    }
                     return@launch
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -367,13 +405,15 @@ class IngresoViewModel(
             manualWhatsAppReceipt = null,
             manualWhatsAppAutoOpen = false,
         )
+        val operationId = settings.pendingOperationId ?: UUID.randomUUID().toString()
         viewModelScope.launch {
             try {
-                val saved = source.register(form) { number ->
-                    settings.pendingTurn = number
-                    state = state.copy(pendingNumber = number)
+                val saved = source.register(form, operationId) { id ->
+                    settings.pendingOperationId = id
+                    state = state.copy(pendingOperationId = id)
                 }
                 settings.pendingTurn = null
+                settings.pendingOperationId = null
                 val printUrl = if (state.usingBackup) state.backupUrl else state.serverUrl
                 val printer = entryPrintProvider
                 if (printer != null) {
@@ -390,6 +430,7 @@ class IngresoViewModel(
                 state = state.copy(
                     form = IngresoForm(), history = emptyList(), searched = false,
                     saving = false, reviewRequired = false, pendingNumber = "",
+                    pendingOperationId = null,
                     notificationTurnId = saved.idTurno.takeIf { hasEmail },
                     notificationStatus = saved.notificationStatus.takeIf { hasEmail },
                     whatsAppTurnId = saved.idTurno.takeIf { whatsAppMode == WhatsAppMode.AUTOMATIC },
@@ -421,20 +462,34 @@ class IngresoViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: CashClosedException) {
+                val pendingOperationId = settings.pendingOperationId
                 state = state.copy(
-                    saving = false, catalog = state.catalog.copy(cash = null),
-                    notice = Notice(NoticeKind.CLOSED_CASH),
+                    saving = false,
+                    catalog = state.catalog.copy(cash = null),
+                    reviewRequired = pendingOperationId != null || settings.pendingTurn != null,
+                    pendingOperationId = pendingOperationId,
+                    notice = when {
+                        pendingOperationId != null -> Notice(NoticeKind.OPERATION_PENDING)
+                        settings.pendingTurn != null -> Notice(NoticeKind.REVIEW_REQUIRED, settings.pendingTurn.orEmpty())
+                        else -> Notice(NoticeKind.CLOSED_CASH)
+                    },
                 )
             } catch (failure: Exception) {
-                val uncertain = settings.pendingTurn != null || (failure as? RegistrationException)?.uncertain == true
-                val number = settings.pendingTurn.orEmpty().ifEmpty { (failure as? RegistrationException)?.turnNumber.orEmpty() }
                 val registrationFailure = failure as? RegistrationException
+                if (registrationFailure?.uncertain == false) {
+                    settings.pendingOperationId = null
+                    settings.pendingTurn = null
+                }
+                val uncertain = settings.pendingTurn != null || settings.pendingOperationId != null || registrationFailure?.uncertain == true
+                val number = settings.pendingTurn.orEmpty().ifEmpty { (failure as? RegistrationException)?.turnNumber.orEmpty() }
                 val cause = registrationFailure?.cause ?: failure
                 state = state.copy(
                     saving = false, reviewRequired = uncertain, pendingNumber = number,
+                    pendingOperationId = settings.pendingOperationId,
                     connected = state.connected && cause !is IngresoSessionRequiredException,
                     notice = Notice(
                         when {
+                            uncertain && settings.pendingOperationId != null -> NoticeKind.OPERATION_PENDING
                             uncertain -> NoticeKind.REVIEW_REQUIRED
                             cause is IngresoSessionRequiredException -> NoticeKind.SESSION_REQUIRED
                             else -> NoticeKind.SAVE_FAILED
@@ -445,6 +500,13 @@ class IngresoViewModel(
                 )
             }
         }
+    }
+
+    fun retryPendingRegistration() {
+        if (!state.reviewRequired || settings.pendingOperationId.isNullOrBlank()
+            || state.form.errors().isNotEmpty() || !state.connected || state.saving) return
+        state = state.copy(reviewRequired = false)
+        save()
     }
 
     private suspend fun prepareManualReceipt(
@@ -584,9 +646,10 @@ class IngresoViewModel(
         if (state.saving || state.loading) return
         lookupJob?.cancel()
         settings.pendingTurn = null
+        settings.pendingOperationId = null
         state = state.copy(
             form = IngresoForm(), history = emptyList(), searched = false, searching = false,
-            errors = emptySet(), notice = null, reviewRequired = false, pendingNumber = "",
+            errors = emptySet(), notice = null, reviewRequired = false, pendingNumber = "", pendingOperationId = null,
             pickupReceiptUnavailable = false,
             notificationTurnId = null, notificationStatus = null, editingTurnId = null,
             editingCashId = null, editingCashRevision = null, editingTurnVersion = null,

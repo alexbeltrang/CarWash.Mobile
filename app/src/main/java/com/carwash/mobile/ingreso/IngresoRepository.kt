@@ -18,10 +18,8 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.io.IOException
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 const val HISTORY_LIMIT = 5
@@ -50,6 +48,12 @@ interface CarWashApi {
         @Path("idTurno") idTurno: Int,
         @Body update: InProcessUpdate,
     ): Response<CajaOperationResult>
+
+    @POST("api/Turnos/RegistrarIngresoMovil")
+    suspend fun registerMobileIntake(@Body request: MobileIntakeRequest): Response<CajaOperationResult>
+
+    @GET("api/CajaDiaria/operaciones/{id}")
+    suspend fun operation(@Path("id") id: String): Response<CajaOperationResult>
 
     @GET("api/TurnosDiarios/ByFecha")
     suspend fun daily(@Query("fecha") date: String? = null): Response<List<DailyTurn>>
@@ -88,7 +92,12 @@ interface CarWashApi {
 interface IngresoRepository {
     suspend fun load(): Catalog
     suspend fun lookup(plate: String): PlateLookup
-    suspend fun register(form: IngresoForm, beforeWrite: (String) -> Unit): SavedTurn
+    suspend fun register(
+        form: IngresoForm,
+        operationId: String = UUID.randomUUID().toString(),
+        beforeWrite: (String) -> Unit,
+    ): SavedTurn
+    suspend fun findRegistration(operationId: String): SavedTurn? = null
     suspend fun updateInProcess(
         idTurno: Int,
         idCaja: Int,
@@ -108,17 +117,17 @@ interface IngresoRepository {
 class CashClosedException : IOException()
 class IngresoSessionRequiredException : IOException()
 class InProcessUpdateConflictException : IOException()
-enum class RegistrationStage { DAILY, TURN, SERVICES }
+enum class RegistrationStage { DAILY, TURN, SERVICES, OPERATION }
 class RegistrationException(
     val uncertain: Boolean,
     val turnNumber: String?,
     cause: Exception,
     val stage: RegistrationStage? = null,
+    val operationId: String? = null,
 ) : IOException(cause)
 
 class ApiIngresoRepository(
     private val api: CarWashApi,
-    private val now: () -> LocalDateTime = LocalDateTime::now,
 ) : IngresoRepository {
     override suspend fun manualTemplate(): ManualWhatsAppTemplate? =
         api.manualTemplates().firstOrNull { it.tipo == "INGRESO" && it.activa }
@@ -180,80 +189,88 @@ class ApiIngresoRepository(
     override suspend fun retryWhatsApp(idTurno: Int): WhatsAppNotificationResult? =
         api.retryWhatsApp(idTurno).optional()
 
-    override suspend fun register(form: IngresoForm, beforeWrite: (String) -> Unit): SavedTurn {
+    override suspend fun register(form: IngresoForm, operationId: String, beforeWrite: (String) -> Unit): SavedTurn {
         require(form.errors().isEmpty())
+        val parsedOperationId = try {
+            UUID.fromString(operationId)
+        } catch (_: IllegalArgumentException) {
+            throw IllegalArgumentException("El identificador de operación debe ser un UUID.")
+        }
         var started = false
-        var number: String? = null
-        var stage = RegistrationStage.DAILY
         try {
             val cash = api.cash().optional()?.takeIf { it.estado && it.idCaja > 0 }
                 ?: throw CashClosedException()
-            val time = now()
-            val dailyResponse = api.daily().requireBody()
-            val date = dailyResponse.headers()["X-Server-Date"]
-                ?.let { LocalDate.parse(it) }
-                ?: time.toLocalDate()
-            val existing = dailyResponse.body().orEmpty().firstOrNull()
-            val next = Math.addExact(existing?.consecutivo ?: 0, 1)
-            number = "T-${date.format(DateTimeFormatter.BASIC_ISO_DATE)}-${String.format(Locale.ROOT, "%03d", next)}"
-            val daily = DailyTurn(existing?.id ?: 0, date.atStartOfDay().toString(), next)
-            beforeWrite(number)
-            started = true
-            if (existing == null) api.createDaily(daily) else api.updateDaily(existing.id, daily).requireSuccess()
-            stage = RegistrationStage.TURN
-            val saved = api.createTurn(
-                TurnRequest(
-                    numeroTurno = number,
-                    nombreCliente = form.customer.trim().uppercase(Locale.ROOT),
-                    numeroCelular = form.phone.trim(),
-                    correoElectronico = form.email.trim(),
-                    placa = form.plate.trim().uppercase(Locale.ROOT),
-                    fechaHoraIngreso = time.toString(),
-                    marca = form.brand.trim().uppercase(Locale.ROOT),
-                    numeroOrden = "0",
-                    valor = requireNotNull(parseAmount(form.value)),
-                    valorBaseComision = requireNotNull(parseAmount(form.baseValue)),
-                    observaciones = form.observations.trim().uppercase(Locale.ROOT),
-                    idTipoVehiculo = requireNotNull(form.typeId),
-                    idCajaDiaria = cash.idCaja,
-                ),
+            val request = MobileIntakeRequest(
+                idOperacion = parsedOperationId.toString(),
+                confirmar = true,
+                idCaja = cash.idCaja,
+                nombreCliente = form.customer.trim().uppercase(Locale.ROOT),
+                numeroCelular = form.phone.trim(),
+                correoElectronico = form.email.trim(),
+                placa = form.plate.trim().uppercase(Locale.ROOT),
+                marca = form.brand.trim().uppercase(Locale.ROOT),
+                observaciones = form.observations.trim().uppercase(Locale.ROOT),
+                idTipoVehiculo = requireNotNull(form.typeId),
+                valor = requireNotNull(parseAmount(form.value)),
+                valorBaseComision = requireNotNull(parseAmount(form.baseValue)),
+                idServicios = form.serviceIds.sorted(),
             )
-            check(saved.idTurno > 0)
-            stage = RegistrationStage.SERVICES
-            for (serviceId in form.serviceIds) {
-                api.createTurnService(TurnServiceRequest(serviceId, saved.idTurno)).requireSuccess()
-            }
-            return saved
+            beforeWrite(parsedOperationId.toString())
+            started = true
+            val response = api.registerMobileIntake(request)
+            return response.requireRegistrationSuccess(parsedOperationId.toString())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (closed: CashClosedException) {
+            if (started) {
+                throw RegistrationException(
+                    uncertain = false,
+                    turnNumber = null,
+                    cause = closed,
+                    stage = RegistrationStage.OPERATION,
+                    operationId = parsedOperationId.toString(),
+                )
+            }
             throw closed
         } catch (failure: Exception) {
-            if (started && number != null) {
-                confirmedRegistration(form, number)?.let { return it }
+            if (started && failure !is CashClosedException) {
+                val httpFailure = failure as? HttpException
+                if (httpFailure == null || httpFailure.code() !in 400..499) {
+                    try {
+                        findRegistration(parsedOperationId.toString())?.let { return it }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                    }
+                }
             }
-            throw RegistrationException(started, number, failure, stage)
+            val httpFailure = failure as? HttpException
+            val uncertain = started && when {
+                failure is IngresoSessionRequiredException || failure is CashClosedException -> false
+                httpFailure != null -> httpFailure.code() !in 400..499
+                else -> true
+            }
+            throw RegistrationException(
+                uncertain = uncertain,
+                turnNumber = null,
+                cause = failure,
+                stage = RegistrationStage.OPERATION,
+                operationId = parsedOperationId.toString(),
+            )
         }
     }
 
-    private suspend fun confirmedRegistration(form: IngresoForm, number: String): SavedTurn? {
-        return try {
-            val turn = api.inProcess(form.plate.trim().uppercase(Locale.ROOT)).optional() ?: return null
-            val matches = turn.idTurno > 0 && turn.numeroTurno == number &&
-                turn.idTipoVehiculo == form.typeId && turn.idServicios.toSet() == form.serviceIds &&
-                turn.nombreCliente.orEmpty() == form.customer.trim().uppercase(Locale.ROOT) &&
-                turn.numeroCelular.orEmpty() == form.phone.trim() &&
-                turn.correoElectronico.orEmpty() == form.email.trim() &&
-                turn.marca.orEmpty() == form.brand.trim().uppercase(Locale.ROOT) &&
-                turn.observaciones.orEmpty() == form.observations.trim().uppercase(Locale.ROOT) &&
-                turn.valor.compareTo(requireNotNull(parseAmount(form.value))) == 0 &&
-                turn.valorBaseComision.compareTo(requireNotNull(parseAmount(form.baseValue))) == 0
-            if (matches) SavedTurn(turn.idTurno, number) else null
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
+    override suspend fun findRegistration(operationId: String): SavedTurn? {
+        val parsedOperationId = try {
+            UUID.fromString(operationId)
+        } catch (_: IllegalArgumentException) {
+            throw IllegalArgumentException("El identificador de operación debe ser un UUID.")
         }
+        val response = api.operation(parsedOperationId.toString())
+        if (response.code() == 404) return null
+        if (response.code() == 401) throw IngresoSessionRequiredException()
+        response.requireSuccess()
+        return response.requireRegistrationResult(parsedOperationId.toString())
     }
 
     companion object {
@@ -342,6 +359,40 @@ private fun Response<*>.requireUpdateSuccess() {
         "CAJA_CERRADA" -> throw CashClosedException()
         "STALE_TURN", "STALE_SUMMARY" -> throw InProcessUpdateConflictException()
         else -> throw failure
+    }
+}
+
+private fun Response<CajaOperationResult>.requireRegistrationSuccess(operationId: String): SavedTurn {
+    if (!isSuccessful) {
+        when (errorCode()) {
+            "CAJA_CERRADA" -> throw CashClosedException()
+            "SESSION_REQUIRED" -> throw IngresoSessionRequiredException()
+        }
+        throw HttpException(this)
+    }
+    return requireRegistrationResult(operationId)
+}
+
+private fun Response<CajaOperationResult>.requireRegistrationResult(operationId: String): SavedTurn {
+    val result = body() ?: throw IOException("El API no devolvió el resultado del ingreso.")
+    val saved = result.resultado
+    if (!result.idOperacion.equals(operationId, ignoreCase = true)
+        || result.httpStatus !in 200..299
+        || saved == null
+        || saved.idTurno <= 0
+        || saved.numeroTurno.isNullOrBlank()) {
+        throw IOException("El API devolvió una confirmación de ingreso inválida.")
+    }
+    return SavedTurn(saved.idTurno, saved.numeroTurno)
+}
+
+private fun Response<*>.errorCode(): String? = errorBody()?.string()?.let { body ->
+    try {
+        JsonParser.parseString(body).takeIf { it.isJsonObject }
+            ?.asJsonObject?.get("code")?.takeIf { it.isJsonPrimitive }
+            ?.asString
+    } catch (_: JsonParseException) {
+        null
     }
 }
 

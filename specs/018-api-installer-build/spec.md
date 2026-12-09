@@ -110,6 +110,14 @@ de firewall restringida a la subred local.
   instalacion debe detenerse y mostrar el motivo.
 - Si no existe un perfil conectado para la interfaz `Wi-Fi` o Windows rechaza
   cambiarlo a Privado, el asistente debe informar el error y no declarar exito.
+- Si las tareas propias de API o respaldo no estan ejecutandose, la
+  desinstalacion debe omitir el intento de detenerlas y aun asi retirarlas.
+- Si falla la limpieza, se conserva un registro `uninstall.log` en la carpeta
+  de instalacion y el mensaje de error muestra su ubicacion; no se declara
+  desinstalacion completa.
+- Si los metadatos no contienen la ruta de base de datos, el limpiador debe
+  resolverla desde la configuracion de respaldo que pertenezca a la misma
+  instalacion antes de considerar la configuracion de la API.
 
 ## Requirements
 
@@ -144,6 +152,15 @@ de firewall restringida a la subred local.
   y crear o actualizar una regla TCP para el puerto elegido, el perfil
   `Private` y `RemoteAddress LocalSubnet`. Si no se selecciona API, no debe
   modificar el perfil de red ni la regla de firewall.
+- **FR-012**: Durante la desinstalacion, el limpiador MUST detener las tareas
+  propias solo cuando su estado sea `Running`, y debe poder retirar tareas
+  propias en estado `Ready` sin abortar la limpieza.
+- **FR-013**: Si falla la limpieza, el desinstalador MUST conservar
+  `uninstall.log` en la carpeta de instalacion y mostrar esa ruta en el error.
+- **FR-014**: Si `installation.json` no contiene una ruta de base valida, el
+  limpiador MUST obtener `DatabasePath` desde `backup-settings.json` solo si su
+  `InstallDir` coincide con la instalacion actual. Si la ruta sigue ausente o
+  no es un archivo `.db` absoluto, debe abortar antes de borrar datos.
 
 ## Success Criteria
 
@@ -165,6 +182,12 @@ de firewall restringida a la subred local.
 - **SC-007**: Una instalacion con un puerto no predeterminado usa ese mismo valor
   en Kestrel, la tarea, la URL localhost y la regla de firewall; la regla queda
   limitada a TCP, `Private` y `LocalSubnet`.
+- **SC-008**: Las pruebas de desinstalacion confirman que tareas propias
+  `Running` se detienen, las tareas `Ready` se eliminan sin intentar detenerlas,
+  y los fallos dejan un registro con el detalle sin declarar exito.
+- **SC-009**: Una instalacion con `DatabasePath` vacio en sus metadatos limpia
+  usando la ruta valida de `backup-settings.json`; rutas ajenas o invalidas
+  detienen la limpieza sin borrar datos.
 
 ## Assumptions
 

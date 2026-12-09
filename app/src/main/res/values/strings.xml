@@ -46,7 +46,9 @@
     <string name="clear_title">¿Limpiar el ingreso?</string>
     <string name="clear_body">Se descartarán los datos de este formulario.</string>
     <string name="clear_review_body">Revise el turno %1$s en el computador antes de limpiar. No se reenviará automáticamente.</string>
+    <string name="clear_operation_body">No se pudo confirmar el resultado del ingreso. Compruebe por placa si se creó el turno antes de limpiar; reintentar usa la misma operación para evitar duplicados.</string>
     <string name="clear_confirm">Limpiar</string>
+    <string name="retry_registration">Reintentar</string>
     <string name="keep_editing">Volver</string>
     <string name="history_title">Historial del vehículo (%1$d)</string>
     <string name="history_empty">Sin ingresos anteriores</string>
@@ -85,6 +87,7 @@
     <string name="updated_ingreso">Turno en proceso actualizado: %1$s</string>
     <string name="save_failed">No se pudo completar la operación. Sus datos se conservaron.</string>
     <string name="review_required">No se pudo confirmar el registro del vehículo o de todos sus servicios. Revise el turno %1$s en el computador antes de registrarlo de nuevo. Este aviso no corresponde al envío del correo.</string>
+    <string name="operation_pending">No se pudo confirmar el ingreso. Se conservaron los datos y la misma operación para verificar o reintentar sin duplicar el turno.</string>
     <string name="update_conflict">El turno cambió desde la consulta o la caja tuvo otra operación. No se guardaron cambios; revise la información y vuelva a buscar la placa.</string>
     <string name="registration_stage_daily">consecutivo</string>
     <string name="registration_stage_turn">vehículo</string>

@@ -93,6 +93,18 @@ Registro de la empresa real por administrador despues del despliegue.
 Impresion fisica con logo no ejecutada; impresora termica 80 mm no instalada.
 Facturacion electronica queda para una fase posterior.
 
+## Identidad Dinamica Android (2026-12-09)
+
+- `EmpresaTest`: 4/4 aprobadas. Un HTTP 204 confirmado habilita el fallback
+  CarWash; un error de lectura no se trata como empresa inexistente.
+- `MainActivityTest` en `25100RA69G` (Android 17/API 37): 30/30 aprobadas,
+  incluido el nombre comercial visible en ingreso y la ausencia de CarWash
+  cuando hay una empresa configurada.
+- `:app:assembleDebug` y `:app:lintDebug`: BUILD SUCCESSFUL.
+- Los encabezados de ingreso, vehiculos, ventas, retiro y captura reutilizan
+  `EmpresaHeader`. El nombre del icono/launcher conserva CarWash como identidad
+  estatica de la aplicacion.
+
 ## Convergencia
 
 Revision final del codigo contra spec.md, plan.md, tasks.md y constitucion:

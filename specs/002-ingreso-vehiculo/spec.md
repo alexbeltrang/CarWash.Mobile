@@ -2,7 +2,7 @@
 
 **Feature Branch**: Sin crear rama; directorio 002-ingreso-vehiculo.
 **Created**: 2026-10-28
-**Status**: Ingreso implementado; edición de turnos en proceso validada con pruebas aisladas; API actualizada pendiente de desplegar.
+**Status**: Ingreso y edición de turnos en proceso implementados. El comando atómico de API y la migración Android están implementados; API, pruebas JVM, build y lint pasan. Las pruebas instrumentadas pasan en el teléfono Android 17/API 37 con AndroidX Test y Espresso actualizados.
 **Input**: Reproducir el ingreso de FrmIngresoVehiculo del sistema existente,
 consumiendo su API y permitiendo conexion desde la misma red Wi-Fi.
 
@@ -49,6 +49,19 @@ y guardar; comprobar los datos y confirmacion, sin escribir en la base real.
   completa el ingreso sin solicitar una notificación de email.
 8. **Given** correo válido, **When** el ingreso y todos sus servicios se confirman,
   **Then** solicita la notificación de email a la dirección proporcionada.
+9. **Given** un ingreso nuevo válido, **When** Android lo registra, **Then** envía
+   una sola operación identificada por `idOperacion`; la API asigna la fecha y el
+   consecutivo operativos y persiste el consecutivo, el turno y todos sus servicios
+   como una unidad atómica.
+10. **Given** la misma operación confirmada enviada de nuevo con el mismo contenido,
+    **When** la API recibe el mismo `idOperacion`, **Then** devuelve el resultado
+    original sin crear otro consecutivo, turno, servicio ni auditoría.
+11. **Given** la misma operación enviada con contenido distinto, **When** la API
+    recibe el `idOperacion` ya usado, **Then** rechaza la solicitud como conflicto
+    de idempotencia sin modificar datos.
+12. **Given** un fallo de validación o persistencia antes de confirmar la operación,
+    **When** se procesa el ingreso, **Then** no quedan cambios parciales en el
+    consecutivo, turno, servicios, revisión de caja ni auditoría.
 
 ### User Story 2 - Buscar por placa (Priority: P2)
 
@@ -105,15 +118,22 @@ El usuario configura y comprueba la direccion del computador que presta el servi
 ### Edge Cases
 
 - Caja cerrada entre la carga de pantalla y guardar: volver a consultar antes de escribir.
-- Interrupcion durante un registro: no reintentar escrituras automaticamente;
-  advertir posible registro parcial y bloquear otro envio hasta revision y limpieza.
-- La API existente no garantiza atomicidad ni exclusividad del consecutivo entre
-  clientes; conservar el flujo existente e informar esta limitacion, no prometerla.
+- Interrupcion durante un registro móvil: consultar el resultado por `idOperacion`;
+  si no se puede confirmar, conservar el marcador y bloquear otro ingreso hasta
+  verificarlo. No reintentar escrituras automáticamente.
+- Las rutas antiguas de creación de turno y asociación de servicios siguen
+  disponibles para clientes de escritorio; Android deja de usarlas para ingresos nuevos.
+- La atomicidad e idempotencia aplican al nuevo comando móvil. Los clientes de
+  escritorio conservan sus rutas legacy y su comportamiento previo.
 - Cero servicios o tarifas nulas: no seleccionar automaticamente; nulo equivale a
   cero como en el formulario original. No aceptar valores negativos ni no numericos.
 - Respuesta vacia/404 de placa o historial: estado vacio, no error de conectividad.
 - Cambiar servidor descarta catalogos y formulario anteriores para no mezclar IDs.
 - Un timeout durante guardar no confirma exito ni implica que nada se registro.
+- Si el estado de la operación no se puede consultar, conservar el mismo
+  `idOperacion`, bloquear otro ingreso y permitir únicamente un reintento explícito
+  con el mismo formulario mientras siga disponible; al reiniciar, consultar primero
+  el estado y exigir revisión antes de limpiar el marcador.
 - Un turno visible no garantiza que todos los servicios se confirmaron. Corregir
   el fallo del servidor, no ocultar HTTP 500 ni declarar exito de forma anticipada.
 
@@ -154,6 +174,15 @@ El usuario configura y comprueba la direccion del computador que presta el servi
 - **FR-017**: Rechazar ediciones basadas en una versión desactualizada del turno
   sin aplicar cambios; conservar el formulario y solicitar revisar los datos más
   recientes antes de volver a guardar.
+- **FR-018**: El registro móvil nuevo MUST enviar una sola solicitud autenticada
+  con un identificador de operación estable. La API MUST asignar consecutivo,
+  número de turno y fecha operativa del servidor, y persistir consecutivo, turno,
+  servicios, revisión de caja e idempotencia/auditoría dentro de una transacción.
+- **FR-019**: Repetir una solicitud con el mismo `idOperacion` y el mismo contenido
+  MUST devolver el resultado confirmado original sin duplicar registros. Reutilizar
+  el identificador con contenido distinto MUST responder conflicto. Ante respuesta
+  incierta, Android MUST consultar la operación existente y conservar el marcador
+  si no logra confirmar; no MUST reintentar escrituras automáticamente.
 
 ### Key Entities
 
@@ -181,6 +210,9 @@ El usuario configura y comprueba la direccion del computador que presta el servi
   los datos, servicios y valores guardados por el API.
 - **SC-007**: El 100 % de los fallos, incluidos caja cerrada y versión desactualizada,
   conserva el formulario y no deja cambios parciales en el turno ni sus servicios.
+- **SC-008**: El registro móvil emite un solo POST de ingreso por intento y, tras
+  una respuesta incierta, resuelve el resultado por `idOperacion` o conserva ese
+  identificador para impedir duplicados.
 
 ## Assumptions
 

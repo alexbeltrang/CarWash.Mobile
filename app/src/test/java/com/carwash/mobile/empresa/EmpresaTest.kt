@@ -57,17 +57,20 @@ class EmpresaTest {
     }
 
     @Test fun refreshReplacesIdentityAndFailureOrLogoutClearsIt() = runTest(dispatcher) {
-        var current = EmpresaDto(revision = 1, nombreComercial = "Primera empresa")
+        var current: EmpresaDto? = EmpresaDto(revision = 1, nombreComercial = "Primera empresa")
         var failure: Exception? = null
         val model = EmpresaViewModel(object : EmpresaRepository {
-            override suspend fun get(): EmpresaDto { failure?.let { throw it }; return current }
+            override suspend fun get(): EmpresaDto? { failure?.let { throw it }; return current }
         })
-        model.refresh(); runCurrent(); assertEquals(current, model.empresa)
-        current = current.copy(revision = 2, nombreComercial = "Empresa actual")
-        model.refresh(); runCurrent(); assertEquals(current, model.empresa)
-        failure = IOException(); model.refresh(); runCurrent(); assertNull(model.empresa)
+        model.refresh(); runCurrent(); assertEquals(current, model.empresa); assertTrue(model.identityResolved)
+        current = checkNotNull(current).copy(revision = 2, nombreComercial = "Empresa actual")
+        model.refresh(); runCurrent(); assertEquals(current, model.empresa); assertTrue(model.identityResolved)
+        current = null
+        model.refresh(); runCurrent(); assertNull(model.empresa); assertTrue(model.identityResolved)
+        current = EmpresaDto(revision = 3, nombreComercial = "Empresa actual")
+        failure = IOException(); model.refresh(); runCurrent(); assertNull(model.empresa); assertFalse(model.identityResolved)
         failure = EmpresaFailure(true); model.refresh(); runCurrent(); assertTrue(model.sessionRequired)
         failure = null; model.refresh(); runCurrent(); model.clear()
-        assertNull(model.empresa); assertFalse(model.sessionRequired)
+        assertNull(model.empresa); assertFalse(model.identityResolved); assertFalse(model.sessionRequired)
     }
 }

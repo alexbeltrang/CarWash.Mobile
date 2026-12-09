@@ -40,13 +40,18 @@ como razon social ni nombre del emisor.
 reflejan en las aplicaciones y en un nuevo recibo simulado de 60 mm.
 **Acceptance Scenarios**:
 1. **Given** empresa configurada, **When** se consulta su informacion actual,
-   **Then** ambas aplicaciones y nuevos documentos muestran esa identidad.
-2. **Given** empresa sin configurar, **When** se usa el software,
-   **Then** no inventa un negocio ni usa CarWash como emisor fiscal.
+   **Then** ambas aplicaciones y nuevos documentos muestran esa identidad y
+   Android la presenta en los encabezados de sus pantallas autenticadas.
+2. **Given** la consulta autenticada confirma que no hay empresa configurada,
+   **When** se muestra una pantalla autenticada de Android, **Then** usa CarWash
+   como identificacion del software, no como identidad del negocio o emisor fiscal.
 3. **Given** logo ausente, **When** se consulta o imprime un recibo,
    **Then** el nombre y los datos mantienen legibilidad sin una imagen rota.
 4. **Given** Android, **When** se consulta la empresa, **Then** no ofrece una
    accion para registrar o modificar sus datos.
+5. **Given** la consulta de empresa falla, **When** Android muestra una pantalla,
+   **Then** no interpreta el fallo como empresa inexistente ni muestra una identidad
+   empresarial de respaldo.
 
 ### User Story 3 - Personalizar recibos sin cambiar su naturaleza (Priority: P1)
 
@@ -91,10 +96,12 @@ simulado; un trabajo ya encolado conserva los datos y total originales.
   validar imagen y limites, conservar legibilidad y no guardar rutas locales
   como referencia compartida con Android.
 - **FR-006**: Mostrar identidad del autolavado en las aplicaciones, recibos de
-  60 mm y documentos digitales. CarWash identifica al software, no al emisor.
-  Android y escritorio muestran nombre/logo despues de autenticarse; antes del
-  acceso permanece la identificacion del software. WhatsApp manual incorpora
-  datos empresariales en texto: su enlace no adjunta el logo como imagen.
+  60 mm y documentos digitales. Android muestra nombre/logo en los encabezados
+  autenticados; si una lectura correcta confirma que no hay ficha, muestra CarWash
+  como nombre del software. Un fallo de lectura no equivale a ficha inexistente.
+  CarWash nunca identifica al negocio ni al emisor fiscal. Antes del acceso
+  permanece la identificacion del software. WhatsApp manual incorpora datos
+  empresariales en texto: su enlace no adjunta el logo como imagen.
 - **FR-007**: Mantener Android como consumidor sin controles de edicion de empresa.
 - **FR-008**: Conservar impresion automatica de ingreso y reimpresion explicita;
   no reintroducir entrega ni codigo de retiro en la pantalla Android.
@@ -110,6 +117,10 @@ simulado; un trabajo ya encolado conserva los datos y total originales.
 - **FR-015**: Probar permisos, cambios concurrentes, validacion de datos/logo,
   consistencia entre clientes/documentos y errores de conexion con datos aislados;
   no emitir documentos ni notificaciones reales para probar.
+- **FR-016**: En toda pantalla autenticada Android, mostrar el nombre comercial
+  configurado en la tabla Empresa en lugar de CarWash. Usar CarWash solo cuando
+  la API confirma una respuesta sin empresa; ante error de consulta no afirmar
+  que la empresa no existe. No cambiar el nombre visible de la app en el launcher.
 
 ### Key Entities
 

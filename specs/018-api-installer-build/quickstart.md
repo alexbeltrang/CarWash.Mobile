@@ -136,3 +136,18 @@ network profile or firewall rule on the build host is changed.
 - The installers were not run on the build host or a production server; the
   real Wi-Fi category change and firewall rule still need validation on the
   target Windows computer.
+
+## Uninstall cleanup validation
+
+- `Installer\test.ps1 -VerifyPayload -ApiOnly` passed. Simulated API and backup
+  tasks in `Running` state are stopped before removal; tasks in `Ready` state
+  are unregistered without an invalid stop attempt. Foreign tasks and directory
+  links still block cleanup, preserve unrelated data, and leave the detailed
+  `uninstall.log`.
+- Cleanup also passed when `installation.json` had no database path, while
+  `backup-settings.json` held the matching installation and valid database
+  path; the test API configuration deliberately contained a directory path.
+- The API-only Inno Setup source compiled successfully to a temporary output;
+  that temporary package was not installed.
+- The combined payload test was not rerun because the current staging folder
+  contains the API-only payload and no `staging\desktop\CarWash.exe.config`.

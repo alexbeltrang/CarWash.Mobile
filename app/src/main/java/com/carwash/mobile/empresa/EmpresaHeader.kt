@@ -24,12 +24,21 @@ import androidx.compose.ui.unit.dp
 import com.carwash.mobile.R
 
 val LocalEmpresa = compositionLocalOf<EmpresaDto?> { null }
+val LocalEmpresaIdentityResolved = compositionLocalOf { true }
 val LocalEmpresaRefresh = compositionLocalOf<() -> Unit> { {} }
 
 @Composable
 fun EmpresaHeader(title: String) {
     val company = LocalEmpresa.current
-    if (company == null) { Text(title); return }
+    if (company == null) {
+        Column {
+            if (LocalEmpresaIdentityResolved.current) {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+            }
+            Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
     val bitmap = remember(company.logoBase64) {
         runCatching { company.logoBase64?.let { encoded ->
             val bytes = Base64.decode(encoded, Base64.DEFAULT)

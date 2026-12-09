@@ -29,10 +29,14 @@ en el login. La consulta de caja requiere esa sesion; un401 solicita nuevo
 ingreso, no indica un fallo de red. Un envio ya iniciado conserva su revision
 obligatoria y marcador pendiente.
 
-Si un envio falla despues de comenzar las escrituras, revisar el turno en el
-computador antes de limpiar el formulario. La API guarda consecutivo, turno y
-servicios en solicitudes separadas: no garantiza atomicidad ni evita carreras
-entre varios dispositivos. No se hacen reintentos de escritura automaticos.
+El registro móvil envía una sola operación a la API: consecutivo, turno y todos
+los servicios se confirman juntos, con un identificador idempotente. Si se pierde
+la respuesta, la app consulta ese identificador antes de confirmar el resultado;
+no reintenta escrituras automáticamente. Si no puede confirmar, conserva el ID y
+bloquea otro ingreso; desde el formulario aún abierto se puede pedir explícitamente
+un reintento con el mismo ID. Al reiniciar, consulta primero el estado de la operación.
+Las rutas legacy se mantienen para el escritorio, por lo que hay que actualizar la
+API antes de instalar esta versión móvil.
 
 ## Capturar placa con camara
 

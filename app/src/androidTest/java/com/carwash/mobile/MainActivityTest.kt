@@ -111,6 +111,15 @@ class MainActivityTest {
     }
 
     @Test
+    fun configuredCompanyReplacesCarWashOnMainPage() {
+        composeRule.runOnIdle {
+            company.value = EmpresaDto(revision = 1, nombreComercial = "Autolavado Central")
+        }
+        composeRule.onNodeWithText("Autolavado Central").assertIsDisplayed()
+        composeRule.onNodeWithText("CarWash").assertDoesNotExist()
+    }
+
+    @Test
     fun vehicleFieldsStayHiddenUntilSearchAndHideAgainWhenPlateChanges() {
         for (tag in listOf("vehicleType", "observations")) {
             composeRule.onNodeWithTag(tag).assertDoesNotExist()
@@ -151,6 +160,7 @@ class MainActivityTest {
             assertEquals("ABC123", repository.lastForm?.plate)
             assertEquals(IngresoForm(), model.state.form)
             assertNull(settings.pendingTurn)
+            assertNull(settings.pendingOperationId)
         }
         fillForm()
         composeRule.onNodeWithTag("save").performClick()
@@ -159,6 +169,7 @@ class MainActivityTest {
             assertEquals(IngresoForm(), model.state.form)
             assertFalse(model.state.reviewRequired)
             assertNull(settings.pendingTurn)
+            assertNull(settings.pendingOperationId)
         }
     }
 
@@ -313,7 +324,8 @@ class MainActivityTest {
         composeRule.onNodeWithTag("openWhatsApp").assertDoesNotExist()
         composeRule.runOnIdle {
             assertTrue(model.state.reviewRequired)
-            assertEquals("T-20261028-001", settings.pendingTurn)
+            assertNotNull(settings.pendingOperationId)
+            assertNull(settings.pendingTurn)
             assertEquals(1, repository.writes)
             assertEquals(0, repository.emailCalls)
             assertEquals(0, repository.whatsAppCalls)
@@ -555,6 +567,7 @@ class MainActivityTest {
             assertEquals(1, repository.emailCalls)
             assertFalse(model.state.reviewRequired)
             assertNull(settings.pendingTurn)
+            assertNull(settings.pendingOperationId)
             assertNull(model.state.manualWhatsAppReceipt)
         }
     }
@@ -598,6 +611,7 @@ class MainActivityTest {
     private class MemorySettings : ServerSettings {
         override var serverUrl = "http://fake.local:5197/"
         override var pendingTurn: String? = null
+        override var pendingOperationId: String? = null
         override var whatsAppCountryCode = "+57"
     }
 
@@ -664,13 +678,13 @@ class MainActivityTest {
             lookupInProcess,
         )
 
-        override suspend fun register(form: IngresoForm, beforeWrite: (String) -> Unit): SavedTurn {
+        override suspend fun register(form: IngresoForm, operationId: String, beforeWrite: (String) -> Unit): SavedTurn {
             if (closed) throw CashClosedException()
-            beforeWrite("T-20261028-001")
+            beforeWrite(operationId)
             writes++
             lastForm = form
             if (failAfterWrite) throw RegistrationException(
-                true, "T-20261028-001", IOException("PRIVATE_RESPONSE_BODY"), RegistrationStage.SERVICES,
+                true, null, IOException("PRIVATE_RESPONSE_BODY"), RegistrationStage.SERVICES, operationId,
             )
             return SavedTurn(1, "T-20261028-001", notificationStatus)
         }
