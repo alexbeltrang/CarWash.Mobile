@@ -394,7 +394,6 @@ D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\created
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\hostfxr.dll
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\hostpolicy.dll
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\mscordaccore.dll
-D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\mscordaccore_amd64_amd64_9.0.2226.52218.dll
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\mscordbi.dll
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\mscorrc.dll
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\msquic.dll
@@ -410,3 +409,4 @@ D:\WorkGitHub\CarWash.Mobile\installer\seeder\obj\Release\net9.0\win-x64\refint\
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\obj\Release\net9.0\win-x64\CarWashSeeder.pdb
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\obj\Release\net9.0\win-x64\CarWashSeeder.genruntimeconfig.cache
 D:\WorkGitHub\CarWash.Mobile\installer\seeder\obj\Release\net9.0\win-x64\ref\CarWashSeeder.dll
+D:\WorkGitHub\CarWash.Mobile\installer\seeder\bin\Release\net9.0\win-x64\mscordaccore_amd64_amd64_9.0.2326.52216.dll
