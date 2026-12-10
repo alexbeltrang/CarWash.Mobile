@@ -116,6 +116,7 @@
 - [x] T027 [P] [US4] Update `D:\WorkGitHub\CarWash.Mobile\specs\023-impresion-local\quickstart.md` with installer workflow, copyable diagnostic commands, and account/token requirements.
 - [x] T028 Run `dotnet build .\Carwash.API.sln`, focused `dotnet test`, and Windows agent publish validation from `D:\WorkGitHub\CarWashApi`; record any physical printer acceptance as pending unless actually performed.
 - [x] T029 Build both Inno Setup packages from `D:\WorkGitHub\CarWash.Mobile\installer\build.ps1`, compile the updated solution, and verify package contents without installing the agent on the development machine.
+- [x] T030 [US4] Load `System.Security`, verify a DPAPI `CurrentUser` round-trip, and preflight a current-user `Interactive` logon task before configuring the PrintAgent in `Installer\configure.ps1`; add regression checks in `Installer\test.ps1`.
 
 ---
 
@@ -168,4 +169,6 @@ All implementation tasks follow the checklist format and include a file path; us
 - Full API test suite: 27 failed and 596 passed; remaining failures are outside printing (cash-register/financial mapping and fixture floating-point assertions). All printing-related tests passed. No physical printer test or cloud deployment was performed.
 - Windows self-contained agent publish (`win-x64`): passed.
 - `installer\build.ps1`: generated `CarWashApi-Setup.exe` and `CarWashPrintAgent-Setup.exe`; Inno Setup output confirms the configurator and install/uninstall scripts are included. Both PowerShell scripts parse successfully.
+- Desktop installer PrintAgent validation, DPAPI `CurrentUser` round-trip, and current-user `Interactive` logon-task construction passed in Windows PowerShell 5.1. The full `Installer\test.ps1 -VerifyPayload` run stops at its cleanup assertion in `Installer\test.ps1`; that failure is separate from these PrintAgent checks.
+- Combined desktop installer build passed in a fresh temporary directory; the verified binary is `C:\Work\CarWash\Installer\output\CarWash-Setup-x64-PrintAgent-Fix.exe`. Earlier compile attempts hit Inno Setup resource update error 110 while an installer was open.
 - The new installer was not run on the development machine; scheduled-task behavior and physical printer acceptance remain to be verified on the target Windows account/device.
