@@ -127,7 +127,7 @@ El personal inicia **Cancelar turno** desde la tarjeta que representa el turno, 
 - **FR-012**: Ante cancelación, falta de datos o error en cualquier acción, el sistema MUST informar el resultado sin mostrar una operación como exitosa si no fue confirmada.
 - **FR-013**: El alcance se limita al dashboard de escritorio y sus acciones por vehículo. MUST NOT incorporar reglas nuevas de pago, asignación, impresión, mensajería, reservas o autenticación.
 - **FR-014**: Cada ficha MUST mantener separados y visibles los datos de ingreso, incluido el valor a pagar, y los controles de sus acciones; ningún texto puede superponerse con los botones ni quedar recortado por ellos.
-- **FR-015**: El dashboard MUST retirar las tarjetas amarillas de resumen por operario y MUST conservar los indicadores blancos de servicios activos, vehículos en proceso y promedio.
+- **FR-015**: El dashboard MUST retirar las tarjetas amarillas de resumen por operario y MUST conservar los indicadores blancos de servicios activos, vehículos en proceso y promedio. El indicador y el promedio de vehículos en proceso MUST excluir los turnos cancelados, igual que la lista de fichas.
 - **FR-016**: El dashboard MUST mantener cerrado el formulario de nuevo registro en la vista inicial y ofrecer un botón superior **Nuevo registro** que abra el formulario de ingreso existente como ventana modal. Guardar correctamente MUST crear el ingreso y mostrar su ficha al volver al dashboard; cancelar MUST volver sin crear un registro.
 - **FR-017**: Las fichas de vehículos MUST aprovechar el área principal disponible del dashboard después de retirar el formulario persistente y las tarjetas de operarios, adaptarse al tamaño actual de la ventana y organizarse en varias columnas cuando haya espacio, priorizando más columnas sobre fichas excesivamente anchas.
 - **FR-018**: Cada ficha MUST usar una presentación vertical y angosta como la referencia inicial, con los datos arriba y todas las acciones, incluida la cancelación del turno completo, en botones de ancho completo apilados verticalmente. La cuadrícula MUST mostrar cuatro fichas por fila cuando el ancho disponible permita mantener un ancho legible para cada ficha; al reducirse el espacio, MUST disminuir el número de columnas sin recortar datos ni acciones.
@@ -137,6 +137,7 @@ El personal inicia **Cancelar turno** desde la tarjeta que representa el turno, 
 - **FR-022**: El sistema MUST persistir exactamente un evento por turno cancelado, incluyendo turno, observación, servicios retirados, importe del saldo condonado y fecha/hora. Una repetición MUST NOT crear otro evento.
 - **FR-023**: El dashboard MUST mostrar el total de turnos cancelados y ofrecer acceso a un historial paginado de turnos, observación, servicios cancelados, saldo condonado y fecha/hora. El historial y el indicador cuentan turnos, no servicios individuales.
 - **FR-024**: Si **Actualizar entrada** retira uno o más servicios, el servidor MUST conservar la auditoría de cada servicio retirado; esos eventos no incrementan el historial de turnos cancelados.
+- **FR-025**: Un turno con un evento de cancelación MUST NOT incrementar el indicador ni el promedio de vehículos en proceso, aunque conserve `Estado=false` y datos de operario ocupado.
 
 ### Key Entities
 
@@ -160,10 +161,11 @@ El personal inicia **Cancelar turno** desde la tarjeta que representa el turno, 
 - **SC-007**: En todos los casos probados, **Salida vehículo** está deshabilitado mientras el turno no tiene operario y solo se habilita tras confirmarse la asignación.
 - **SC-008**: En turnos con o sin pagos, cancelar retira todos los servicios y condona el saldo pendiente; pagos y movimientos de caja permanecen idénticos antes y después, y se crea exactamente un evento por turno. Se permite `Estado=true` cuando `Pagado=true` si no hay factura ni nómina pagada; los bloqueos por nómina, factura o finalización sin pago completo permanecen.
 - **SC-009**: El total del dashboard coincide con el número de turnos cancelados en el historial; cada registro identifica el turno, la observación, sus servicios cancelados, el saldo condonado y la fecha/hora.
+- **SC-010**: Con un turno cancelado que conserve asignación de operario, el dashboard no lo cuenta en “En proceso” ni lo incluye en el promedio, y tampoco muestra su ficha.
 
 ## Assumptions
 
-- El dashboard mostrará los mismos registros que actualmente consulta el dashboard de escritorio; esta funcionalidad no define qué turnos deben incluirse ni modifica filtros existentes.
+- Los indicadores de proceso y la lista de fichas deben excluir turnos con evento de cancelación; los demás filtros y reglas existentes se conservan.
 - Las fichas mostrarán los datos existentes del ingreso. No se añadirán datos personales ni comerciales que no formen parte del registro.
 - Los formularios de salida/pago, cambio de operario e impresión ya existen y se reutilizarán. Solo se creará un formulario de actualización si no hay uno que cubra los datos de entrada solicitados.
 - La cancelación de turno conserva pagos y movimientos de caja existentes, no emite devoluciones y condona el saldo pendiente. No cambia reglas de caja ni de pago; conserva los bloqueos por nómina pagada, factura emitida o turno finalizado sin pago completo.

@@ -117,6 +117,8 @@
 - [x] T028 Run `dotnet build .\Carwash.API.sln`, focused `dotnet test`, and Windows agent publish validation from `D:\WorkGitHub\CarWashApi`; record any physical printer acceptance as pending unless actually performed.
 - [x] T029 Build both Inno Setup packages from `D:\WorkGitHub\CarWash.Mobile\installer\build.ps1`, compile the updated solution, and verify package contents without installing the agent on the development machine.
 - [x] T030 [US4] Load `System.Security`, verify a DPAPI `CurrentUser` round-trip, and preflight a current-user `Interactive` logon task before configuring the PrintAgent in `Installer\configure.ps1`; add regression checks in `Installer\test.ps1`.
+- [x] T031 [US4] Add a final-page launch option and supported manual taskbar-pin guidance while retaining desktop and Start menu shortcuts in `C:\Work\CarWash\Installer\CarWash.iss`; update installer documentation and compile the combined package.
+- [x] T032 [US4] Fix the PowerShell parse error preventing cleanup in `C:\Work\CarWash\Installer\uninstall.ps1`; add a Windows PowerShell parser regression check, rerun uninstall fixtures, and rebuild the combined installer.
 
 ---
 
@@ -172,3 +174,5 @@ All implementation tasks follow the checklist format and include a file path; us
 - Desktop installer PrintAgent validation, DPAPI `CurrentUser` round-trip, and current-user `Interactive` logon-task construction passed in Windows PowerShell 5.1. The full `Installer\test.ps1 -VerifyPayload` run stops at its cleanup assertion in `Installer\test.ps1`; that failure is separate from these PrintAgent checks.
 - Combined desktop installer build passed in a fresh temporary directory; the verified binary is `C:\Work\CarWash\Installer\output\CarWash-Setup-x64-PrintAgent-Fix.exe`. Earlier compile attempts hit Inno Setup resource update error 110 while an installer was open.
 - The new installer was not run on the development machine; scheduled-task behavior and physical printer acceptance remain to be verified on the target Windows account/device.
+- T031: Inno Setup 6.7.3 compiled the combined installer successfully (exit code 0) as `C:\Work\CarWash\Installer\output\CarWash-Setup-x64-1.1.2.exe`; `git diff --check` passed in both repositories. The installer was not run, and taskbar pinning remains an explicit user action.
+- T032: The installed 1.1.1 `uninstall.ps1` matched the source and failed PowerShell parsing at the nested process-selection condition before `Start-Transcript`; this explains the missing `uninstall.log` and why cleanup had not started. The corrected script passed its Windows PowerShell parser regression, `Installer\test.ps1`, and `Installer\test.ps1 -VerifyPayload`, including cleanup fixtures. Inno Setup 6.7.3 compiled `C:\Work\CarWash\Installer\output\CarWash-Setup-x64-1.1.3.exe` successfully; the user's registered installation was not modified or uninstalled.

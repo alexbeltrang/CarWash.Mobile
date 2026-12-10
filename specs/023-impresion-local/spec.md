@@ -117,6 +117,13 @@ iniciar sesión con la misma cuenta Windows.
 4. **Given** el proceso de build existente, **When** genera los instaladores,
    **Then** produce un instalador independiente del agente junto al instalador
    actual de la API.
+5. **Given** que se instala el componente de escritorio, **When** termina el
+   asistente, **Then** CarWash aparece en el escritorio y el menu Inicio, puede
+   iniciarse desde la pantalla final y se indican los pasos para anclarlo a la
+   barra de tareas manualmente.
+6. **Given** una instalación existente, **When** se desinstala desde Windows,
+   **Then** el desinstalador limpia los componentes propios y, si no puede
+   completar la limpieza, informa el error sin declarar que terminó.
 
 ### Edge Cases
 
@@ -174,6 +181,16 @@ iniciar sesión con la misma cuenta Windows.
   con una acción para copiarlos al portapapeles.
 - **FR-017**: El proceso de build existente debe producir el instalador
   independiente del agente junto al instalador actual de la API.
+- **FR-018**: El instalador combinado debe crear accesos funcionales en el
+  escritorio y el menu Inicio cuando se selecciona el componente de escritorio;
+  al finalizar debe ofrecer iniciar CarWash y explicar como anclarlo a la barra
+  de tareas.
+- **FR-019**: El instalador no debe modificar politicas ni archivos internos de
+  Windows para forzar el anclaje a la barra de tareas; el usuario debe confirmar
+  esa accion desde Windows.
+- **FR-020**: El desinstalador debe completar la limpieza de los componentes
+  propios; si ocurre un error, debe detenerse y reportarlo sin afirmar que la
+  desinstalacion termino correctamente.
 
 ### Key Entities
 
@@ -200,6 +217,11 @@ iniciar sesión con la misma cuenta Windows.
 - **SC-006**: Una instalación limpia del agente se completa sin editar archivos
   manualmente y deja configurados la API, token e impresora para la misma cuenta
   Windows; el instalador presenta y permite copiar el comando de descubrimiento.
+- **SC-007**: Una instalacion del componente de escritorio deja accesos en el
+  escritorio y el menu Inicio, ofrece iniciar la aplicacion y presenta la guia
+  para anclarla manualmente a la barra de tareas.
+- **SC-008**: Las pruebas de desinstalacion completan la limpieza prevista y
+  detectan errores de sintaxis del script antes de entregar el instalador.
 
 ## Assumptions
 
@@ -210,5 +232,8 @@ iniciar sesión con la misma cuenta Windows.
   trabajos; el agente no crea ni modifica ingresos, pagos o comprobantes.
 - El MVP usa un agente autorizado por establecimiento; no se habilita acceso
   directo desde Internet a puertos de impresora.
+- El anclaje a la barra de tareas requiere confirmacion del usuario; el
+  instalador proporciona accesos e instrucciones sin imponer una politica de
+  diseño de Windows.
 - La aceptación del spooler es el límite de confirmación automática; el papel
   requiere comprobación física por el personal.

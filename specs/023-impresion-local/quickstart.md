@@ -56,3 +56,15 @@ Expected: existing Android-facing request/response behavior is unchanged; job sn
 Only after automated validation, install the agent on a Windows test machine and run it under the intended interactive user. Verify the printer is visible to that account and that an explicit test job reaches the spooler once. Confirm the application reports `SUBMITTED` rather than claiming physical paper delivery. Then stop the scheduled task, enqueue a test-only job, start it again, and verify pending work is processed without opening inbound firewall ports.
 
 Production enrollment, cloud deployment, printer installation, and physical acceptance remain operator-controlled activities and are not performed by this guide.
+
+## Combined desktop installer shortcuts
+
+When the `Aplicacion de escritorio` component is selected, the combined
+`CarWash-Setup-x64.exe` installer creates shortcuts in the Windows Start menu
+and on the desktop. On the final page, leave `Iniciar CarWash ahora para
+anclarlo a la barra de tareas` selected to launch the application. Right-click
+its running taskbar icon and choose **Anclar a la barra de tareas**. The Start
+menu shortcut can also be used to pin it.
+
+Windows requires the user to confirm taskbar pins. The installer therefore
+does not silently alter the taskbar layout or apply a device policy.

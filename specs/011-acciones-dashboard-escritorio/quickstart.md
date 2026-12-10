@@ -440,3 +440,14 @@ servicios externos.
   confirman cuatro fichas verticales por fila a resolución de escritorio y tres
   por fila a resolución reducida; las siete acciones permanecen visibles y el
   desplazamiento vertical permite llegar a la ficha restante sin recorte.
+
+**Corrección de métricas después de cancelar un turno (2026-12-09)**:
+
+- `DashboardOperadores` excluye los turnos presentes en `TurnoCancelaciones`,
+  igual que la consulta de fichas de vehículos en proceso. Así, una asignación
+  antigua de un turno cancelado no aumenta el indicador ni el promedio.
+- `dotnet build C:\Work\CarWashApi\Carwash.API.csproj --no-restore --verbosity minimal`:
+  compilación correcta, 0 errores y 71 advertencias.
+- No se ejecutó una prueba API enfocada: el proyecto `C:\Work\CarWashApi.Tests`
+  no existe en el entorno actual. No se consultó ni modificó la base de datos
+  de producción.

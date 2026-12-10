@@ -97,6 +97,7 @@ D:\WorkGitHub\CarWash.Mobile\
 - The local printer adapter reports spooler acceptance as `SUBMITTED`, not physical paper delivery.
 - Retain the current receipt layout and frozen snapshot format. Extract only the transport/snapshot contract needed by both API and agent; do not make the API depend on a Windows-only target.
 - The standalone agent installer launches a Windows Forms configurator after copying its files. The user can select an installed Windows printer or enter its name, and copy printer and HTTPS diagnostic commands. The configurator stores settings under the current user's local application data and protects the one-time token with DPAPI `CurrentUser`. A logon scheduled task avoids collecting or storing the Windows account password.
+- The combined desktop installer creates Start menu and desktop shortcuts, offers to launch the desktop app at completion, and guides the user through pinning it to the taskbar. It does not force taskbar pins through Windows policy or unsupported shell changes.
 
 ## Complexity Tracking
 

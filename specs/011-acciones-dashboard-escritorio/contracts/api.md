@@ -7,6 +7,18 @@ operación DELETE identifica el turno a través de uno de sus vínculos activos 
 cancela todos sus servicios. El historial paginado cuenta un evento por turno.
 Las rutas mantienen la autorización y el formato de errores existente.
 
+## Indicadores de operarios en proceso
+
+```http
+GET /api/Turnos/DashboardOperadores
+```
+
+La respuesta incluye únicamente turnos no finalizados, no cancelados, con
+operario ocupado y fecha de asignación. Un turno presente en
+`TurnoCancelaciones` queda excluido incluso si conserva `Estado=false` o datos
+de asignación. Así, no aporta al conteo ni al promedio de tiempo y coincide con
+la exclusión aplicada por `GET /api/Turnos/VehiculosEnProceso`.
+
 ## Servicios activos por turno
 
 La proyección existente de servicios por turno incluye el identificador del

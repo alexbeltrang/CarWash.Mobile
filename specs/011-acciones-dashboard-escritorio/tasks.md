@@ -293,3 +293,9 @@ Run these in parallel after US1; connect them to the card in T012.
 - T051 can proceed after T047 defines the expected mock cases.
 - T052 depends on T049-T051.
 - T053 depends on T050-T052 and requires a user-run desktop session.
+
+## Phase 20: Mantener métricas coherentes con cancelaciones
+
+**Goal**: No contar en las métricas de proceso turnos que la lista de vehículos ya excluye por cancelación.
+
+- [X] T058 [US1] Excluir turnos con evento de cancelación de `DashboardOperadores` para que no afecten el conteo ni el promedio en `..\CarWashApi\Controllers\TurnosController.cs`; validar compilación de la API y registrar la falta de pruebas API disponibles en quickstart.

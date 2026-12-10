@@ -8,6 +8,9 @@
   de ingreso fijo en una columna lateral.
 - Mantener los indicadores blancos de servicios activos, vehículos en proceso
   y promedio. No mostrar las tarjetas amarillas de resumen por operario.
+- El indicador y el promedio de proceso solo consideran turnos no finalizados
+  y no cancelados; un turno cancelado no aparece en las fichas ni en esas
+  métricas, aunque conserve datos antiguos de asignación.
 - Mostrar el total acumulado de turnos cancelados y permitir abrir desde
   ese indicador el historial paginado.
 - Mostrar un botón superior **Nuevo registro**. Al seleccionarlo, abrir
