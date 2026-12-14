@@ -1,5 +1,24 @@
 # Quickstart Validation: Cierre confiable
 
+## Validacion de escritorio y API - 2026-12-14
+
+- Escritorio Release x64 compilado en aislamiento; SHA-256 de CarWash.exe:
+  `D112BC12A80EC7224D4BB257F439B7203ABF62A73DBAAFFEB9D839AC667682A8`.
+- API y pruebas sinteticas: 624/624, sin omisiones. Los ajustes del arnes
+  preservan la regla vigente de gastos exclusivamente en efectivo, inicializan
+  el host antes de comparar el estado y comprueban decimales sin suma SQL REAL.
+- Integracion del ejecutable con API y SQLite temporales: 1/1; cubre login,
+  permisos, empresa, retiro, factura, caja, correcciones y recuperacion de
+  respuestas perdidas. Las 397 comprobaciones de acciones tambien aprobaron.
+- API publicada: lectura del catalogo desde el controlador real del escritorio
+  correcta; reporte y caja sin credenciales respondieron 401. No se hicieron
+  escrituras, impresiones ni notificaciones reales. La validacion del
+  certificado funciono con el cliente .NET, pero curl/Schannel no pudo comprobar
+  la revocacion; investigar la conectividad de revocacion antes de liberar.
+- No se comprobo que la API publicada corresponda a las fuentes probadas ni se
+  ejecutaron flujos autenticados en un entorno independiente, instalacion o
+  impresion fisica. La compilacion y estas pruebas no certifican produccion.
+
 ## QR Tip Stored As REAL - 2026-12-05
 
 Read-only diagnosis identified the closing diagnostic `IMPORTE_NO_VERIFICABLE`:
